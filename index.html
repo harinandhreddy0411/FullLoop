@@ -7,9 +7,8 @@
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.20.0/dist/tf.min.js"></script>
-    <!-- CodeMirror for IDE experience -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.13/codemirror.min.css">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.13/theme/dracula.min.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.13/theme/eclipse.min.css">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.13/addon/hint/show-hint.min.css">
     <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.13/codemirror.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.13/addon/hint/show-hint.min.js"></script>
@@ -17,205 +16,235 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.13/mode/python/python.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.13/mode/javascript/javascript.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.13/mode/clike/clike.min.js"></script>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Fira+Code:wght@400;500&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;500;600;700;800;900&family=Fira+Code:wght@400;500&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="styles.css">
-    <script>
-(function(apiKey){
-    (function(p,e,n,d,o){var v,w,x,y,z;o=p[d]=p[d]||{};o._q=o._q||[];
-    v=['initialize','identify','updateOptions','pageLoad','track', 'trackAgent'];for(w=0,x=v.length;w<x;++w)(function(m){
-    o[m]=o[m]||function(){o._q[m===v[0]?'unshift':'push']([m].concat([].slice.call(arguments,0)));};})(v[w]);
-    y=e.createElement(n);y.async=!0;y.src='https://cdn.pendo.io/agent/static/'+apiKey+'/pendo.js';
-    z=e.getElementsByTagName(n)[0];z.parentNode.insertBefore(y,z);})(window,document,'script','pendo');
-})('9fa51a73-f093-48eb-879e-17ad1dda4b8e');
-    </script>
 </head>
 <body>
 
-    <!-- Mesmerizing Ambient Background Elements -->
-    <div class="ambient-orb orb-1"></div>
-    <div class="ambient-orb orb-2"></div>
-    <div class="ambient-orb orb-3"></div>
+    <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+        <defs>
+            <symbol id="i-code" viewBox="0 0 24 24"><path d="M8 7l-5 5 5 5M16 7l5 5-5 5M14 4l-4 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+            <symbol id="i-layers" viewBox="0 0 24 24"><path d="M12 3l9 5-9 5-9-5 9-5zM3 13l9 5 9-5M3 17.5l9 5 9-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+            <symbol id="i-chat" viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4V5z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></symbol>
+            <symbol id="i-terminal" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3" fill="none" stroke="currentColor" stroke-width="2"/><path d="M7 10l3 2-3 2M12 15h5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+            <symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3" fill="none" stroke="currentColor" stroke-width="2"/><path d="M5 11a7 7 0 0014 0M12 18v3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+            <symbol id="i-chart" viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-8M22 20H2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+            <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="2"/></symbol>
+            <symbol id="i-loop" viewBox="0 0 32 32"><path d="M10 7h12a9 9 0 010 18H10A9 9 0 0110 7z" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round"/><circle cx="22" cy="7" r="3.2" fill="currentColor"/></symbol>
+        </defs>
+    </svg>
 
     <div id="view-login" class="view active-view">
         <div class="login-shell">
-            <section class="login-hero">
-                <div>
-                    <div class="brand-lockup"><span class="brand-mark">F</span><span>FullLoop</span></div>
-                    <h1>Interview preparation that feels like the real room.</h1>
-                    <p>Practice DSA, system design, behavioral answers, coding assessments, voice interviews, and attention tracking from one focused student workspace.</p>
-                    <div class="login-proof">
-                        <div class="proof-item"><strong>5</strong><span>prep modes in one workspace</span></div>
-                        <div class="proof-item"><strong>Live</strong><span>speech and webcam simulation</span></div>
-                        <div class="proof-item"><strong>Free</strong><span>hackathon-ready stack</span></div>
-                    </div>
-                </div>
-                <p style="margin: 0; font-size: 0.9rem;">Built for small student groups preparing under real time pressure.</p>
+            <section class="login-art" aria-hidden="true">
+                <svg class="loop-track" viewBox="0 0 440 240" role="img">
+                    <path d="M120 50H320A70 70 0 0 1 320 190H120A70 70 0 0 1 120 50Z" fill="none" stroke="#fff" stroke-width="16" stroke-linecap="round"/>
+                    <path d="M120 50H320A70 70 0 0 1 320 190H120A70 70 0 0 1 120 50Z" fill="none" stroke="#C9D6F5" stroke-width="3" stroke-dasharray="2 9" stroke-linecap="round"/>
+                    <g font-family="Nunito, sans-serif" font-weight="800" font-size="13" fill="#1B2333" text-anchor="middle">
+                        <circle cx="140" cy="50" r="17" fill="#DDF6E8" stroke="#fff" stroke-width="5"/><text x="140" y="26">DSA</text>
+                        <circle cx="300" cy="50" r="17" fill="#E9E4FF" stroke="#fff" stroke-width="5"/><text x="300" y="26">System design</text>
+                        <circle cx="390" cy="120" r="17" fill="#FFE6D8" stroke="#fff" stroke-width="5"/><text x="390" y="156" dx="-6">Behavioral</text>
+                        <circle cx="280" cy="190" r="17" fill="#DAEEFF" stroke="#fff" stroke-width="5"/><text x="280" y="226">Coding tests</text>
+                        <circle cx="50" cy="120" r="17" fill="#FFDFE8" stroke="#fff" stroke-width="5"/><text x="50" y="156" dx="6">Mock interview</text>
+                    </g>
+                    <circle r="7" fill="#3E6BF2" stroke="#fff" stroke-width="3">
+                        <animateMotion id="loopDot" dur="16s" repeatCount="indefinite" path="M120 50H320A70 70 0 0 1 320 190H120A70 70 0 0 1 120 50Z"/>
+                    </circle>
+                </svg>
+                <h2>Every round of the interview, in one place.</h2>
+                <ul class="login-points">
+                    <li><span class="dot tone-mint"><svg width="18" height="18"><use href="#i-layers"/></svg></span>Study guides for DSA, system design and behavioral questions</li>
+                    <li><span class="dot tone-sky"><svg width="18" height="18"><use href="#i-terminal"/></svg></span>Timed coding tests graded on real test cases</li>
+                    <li><span class="dot tone-rose"><svg width="18" height="18"><use href="#i-mic"/></svg></span>Spoken mock interviews with a scored report</li>
+                </ul>
             </section>
-            <div class="login-box">
-                <p class="eyebrow">Student access</p>
-                <h2>Enter your workspace</h2>
-                <p style="margin-top:0.6rem; font-size: 0.92rem;">Use your student or institutional email to unlock adaptive prep tools.</p>
-                <div class="input-group"><label>Institutional Email</label><input type="email" id="authEmail" placeholder="developer@university.edu"></div>
-                <div class="input-group"><label>Security Key</label><input type="password" id="authPassword" placeholder="Enter password"></div>
-                <button class="btn-main" id="loginBtn" style="width: 100%; margin-top: 2rem;" onclick="handleLogin()">Authenticate securely</button>
-                <p style="font-size: 0.78rem; margin-top: 1rem;">New students are automatically provisioned for the hackathon demo environment.</p>
-            </div>
+
+            <main class="login-panel">
+                <div class="brand-lockup"><svg class="brand-mark" width="34" height="34"><use href="#i-loop"/></svg><span>FullLoop</span></div>
+
+                <form id="loginForm" class="login-form" novalidate>
+                    <div class="login-step is-current" id="stepEmail">
+                        <h1>Let's get you in</h1>
+                        <p class="lede">Start with your email. If it's new, we'll set up your account in the next step.</p>
+                        <div class="field">
+                            <label for="authEmail">Email</label>
+                            <input type="email" id="authEmail" placeholder="you@college.edu" autocomplete="email" inputmode="email">
+                        </div>
+                        <button type="button" class="btn-main wide" id="emailNext">Continue</button>
+                    </div>
+
+                    <div class="login-step" id="stepPassword">
+                        <button type="button" class="back-link" id="backToEmail"><span aria-hidden="true">&larr;</span> <span id="emailEcho"></span></button>
+                        <h1>Now your password</h1>
+                        <p class="lede">Use at least 6 characters. A new email gets an account automatically.</p>
+                        <div class="field">
+                            <label for="authPassword">Password</label>
+                            <div class="field-row">
+                                <input type="password" id="authPassword" placeholder="Your password" autocomplete="current-password">
+                                <button type="button" class="reveal" id="togglePassword" aria-pressed="false">Show</button>
+                            </div>
+                        </div>
+                        <p id="authError" class="form-error" role="alert"></p>
+                        <button type="submit" class="btn-main wide" id="loginBtn">Sign in</button>
+                    </div>
+                </form>
+            </main>
         </div>
     </div>
 
     <div id="view-dashboard" class="dashboard-view">
-        <div class="dash-header">
-            <div>
-                <h1 id="workspaceTitle">Workspace Environment</h1>
-                <p>Complete your target prep tracks or finish your technical assessments to unlock live simulations.</p>
-                <p id="aiUsageText" style="margin-top: 0.25rem; font-size: 0.85rem; color: var(--warning);"></p>
+        <header class="topbar">
+            <div class="brand-lockup"><svg class="brand-mark" width="30" height="30"><use href="#i-loop"/></svg><span>FullLoop</span></div>
+            <div class="topbar-right">
+                <span id="aiUsageText" class="usage-chip"></span>
+                <button class="btn-outline small" onclick="handleLogout()">Log out</button>
             </div>
-            <button class="btn-outline" onclick="navigateTo('view-login')">Disconnect</button>
-        </div>
+        </header>
 
-        <section class="dashboard-hero">
-            <div>
-                <p class="eyebrow">AI Interview Coach</p>
-                <h2>Your Readiness Profile</h2>
-                <p>Metrics are continuously aggregated from your mock interviews and online assessments to identify exact growth areas.</p>
+        <section class="hero">
+            <div class="hero-main">
+                <h1 id="workspaceTitle">Hi there</h1>
+                <p class="lede">Your scores come from your mock interviews and coding tests. Finish one and these fill in.</p>
                 <div class="stats-row">
-                    <div class="stat-card"><strong id="dashReadiness">—</strong><span>Overall Readiness</span></div>
-                    <div class="stat-card"><strong id="dashTech">—</strong><span>Technical Avg</span></div>
-                    <div class="stat-card"><strong id="dashComm">—</strong><span>Communication</span></div>
-                    <div class="stat-card"><strong id="dashConf">—</strong><span>Confidence Avg (1-5)</span></div>
+                    <div class="stat-card tone-mint"><span>Overall readiness</span><strong id="dashReadiness">&mdash;</strong></div>
+                    <div class="stat-card tone-sky"><span>Technical</span><strong id="dashTech">&mdash;</strong></div>
+                    <div class="stat-card tone-lav"><span>Communication</span><strong id="dashComm">&mdash;</strong></div>
+                    <div class="stat-card tone-sun"><span>Confidence (of 5)</span><strong id="dashConf">&mdash;</strong></div>
                 </div>
             </div>
-            <aside class="mission-panel">
-                <p class="eyebrow">Intelligent Actions</p>
+            <aside class="hero-next tone-sun">
+                <h2>Your next steps</h2>
                 <ul class="coaching-list" id="coachingList">
-                    <li>Complete an assessment to generate your personalized action plan.</li>
+                    <li>Complete a coding test or mock interview to get a personal plan.</li>
                 </ul>
             </aside>
         </section>
 
-        <div class="dashboard-analytics">
+        <section class="analytics">
             <div class="panel-card">
-                <p class="eyebrow">Growth Intelligence</p>
-                <div style="height: 240px; position: relative;">
-                    <canvas id="growthChart"></canvas>
-                </div>
+                <h2 class="card-title">Progress over time</h2>
+                <div class="chart-box"><canvas id="growthChart"></canvas></div>
             </div>
             <div class="panel-card">
-                <p class="eyebrow">Knowledge Mapping</p>
-                <h4 style="margin-top: 1rem; font-size: 0.85rem; color: var(--text-muted);">Strongest Topics</h4>
+                <h2 class="card-title">Topics</h2>
+                <h4 class="mini-title">Strongest</h4>
                 <div class="topic-pills" id="dashStrongTopics"><span>N/A</span></div>
-                <h4 style="margin-top: 1.5rem; font-size: 0.85rem; color: var(--text-muted);">Target Weaknesses</h4>
+                <h4 class="mini-title">Needs work</h4>
                 <div class="topic-pills" id="dashWeakTopics"><span>N/A</span></div>
             </div>
-        </div>
+        </section>
 
-        <h2 class="section-title">Recent Mock Interviews</h2>
-        <div class="panel-card" style="padding: 0; overflow: hidden; position: relative;">
-            <div id="historyEmptyState" style="padding: 3rem; text-align: center; color: var(--text-muted); display: none;">
-                Complete your first mock interview to generate historical trends.
+        <section class="stage">
+            <div class="stage-head tone-mint">
+                <span class="stage-mark"><svg width="20" height="20"><use href="#i-layers"/></svg></span>
+                <div><h2>Learn</h2><p>Study guides written by AI when you ask for them.</p></div>
             </div>
-            <div style="overflow-x: auto;">
-                <table class="history-table" id="historyTable" style="display: none;">
-                    <thead>
-                        <tr>
-                            <th>Date</th>
-                            <th>Overall Score</th>
-                            <th>Technical</th>
-                            <th>Communication</th>
-                            <th>Composure</th>
-                        </tr>
-                    </thead>
-                    <tbody id="historyTableBody"></tbody>
-                </table>
+            <div class="card-grid">
+                <button class="resource-card tone-mint" onclick="openPrepModal('dsa')">
+                    <span class="card-icon"><svg width="26" height="26"><use href="#i-code"/></svg></span>
+                    <h3>Data structures and algorithms</h3>
+                    <p>Graphs, dynamic programming, two pointers and complexity, explained step by step.</p>
+                    <span class="card-action">Open guide</span>
+                </button>
+                <button class="resource-card tone-lav" onclick="openPrepModal('sysdesign')">
+                    <span class="card-icon"><svg width="26" height="26"><use href="#i-layers"/></svg></span>
+                    <h3>System design</h3>
+                    <p>Scaling, microservices, the CAP theorem and database sharding, with diagrams in words.</p>
+                    <span class="card-action">Open guide</span>
+                </button>
+                <button class="resource-card tone-peach" onclick="openPrepModal('star')">
+                    <span class="card-icon"><svg width="26" height="26"><use href="#i-chat"/></svg></span>
+                    <h3>Behavioral answers</h3>
+                    <p>Use the STAR method for leadership, failure and conflict questions.</p>
+                    <span class="card-action">Open guide</span>
+                </button>
             </div>
-            <div id="historyLoadingState" style="display: none; position: absolute; inset: 0; background: rgba(0,0,0,0.7); backdrop-filter: blur(4px); z-index: 10; flex-direction: column; justify-content: center; align-items: center; color: var(--primary); font-weight: 800;">
-                Retrieving session transcript...
-            </div>
-        </div>
+        </section>
 
-        <h2 class="section-title">Dynamic Knowledge Modules</h2>
-        <div class="card-grid">
-            <div class="resource-card" onclick="openPrepModal('dsa')">
-                <div class="status-tag" style="color: var(--success)">LIVE API</div>
-                <div class="card-content">
-                    <span class="card-kicker">Algorithm lab</span>
-                    <h3>Data Structures & Algorithms</h3>
-                    <p style="margin-top: 10px; font-size: 0.9rem;">Generate a comprehensive masterclass: Graphs, DP, Two Pointers, and Complexity.</p>
-                </div>
+        <section class="stage">
+            <div class="stage-head tone-sky">
+                <span class="stage-mark"><svg width="20" height="20"><use href="#i-terminal"/></svg></span>
+                <div><h2>Practice</h2><p>Timed coding tests with a real editor and real test cases.</p></div>
             </div>
-            <div class="resource-card" onclick="openPrepModal('sysdesign')">
-                <div class="status-tag" style="color: var(--warning)">LIVE API</div>
-                <div class="card-content">
-                    <span class="card-kicker">Architecture lab</span>
-                    <h3>System Design Blueprints</h3>
-                    <p style="margin-top: 10px; font-size: 0.9rem;">Generate scaling architectures, Microservices, CAP Theorem, and Database Sharding guides.</p>
-                </div>
+            <div class="card-grid two">
+                <button class="resource-card tone-sky" onclick="launchOA('google')">
+                    <span class="card-icon"><svg width="26" height="26"><use href="#i-terminal"/></svg></span>
+                    <h3>Google-style coding test</h3>
+                    <p>Algorithm problems that reward an efficient solution.</p>
+                    <span class="card-action">Start test</span>
+                </button>
+                <button class="resource-card tone-sun" onclick="launchOA('amazon')">
+                    <span class="card-icon"><svg width="26" height="26"><use href="#i-chart"/></svg></span>
+                    <h3>Amazon-style coding test</h3>
+                    <p>Logistics and data-stream problems under time pressure.</p>
+                    <span class="card-action">Start test</span>
+                </button>
             </div>
-            <div class="resource-card" onclick="openPrepModal('star')">
-                <div class="status-tag">LIVE API</div>
-                <div class="card-content">
-                    <span class="card-kicker">Communication lab</span>
-                    <h3>Behavioral STAR Method</h3>
-                    <p style="margin-top: 10px; font-size: 0.9rem;">Generate structural frameworks for Leadership Principles, failures, and conflict resolution.</p>
-                </div>
-            </div>
-        </div>
+        </section>
 
-        <h2 class="section-title">Replicated Online Assessments (OAs)</h2>
-        <div class="card-grid">
-            <div class="resource-card" onclick="launchOA('google')">
-                <div class="card-content">
-                    <span class="card-kicker">Assessment simulator</span>
-                    <h3 style="color: #4285F4;">Google SDE Mock OA</h3>
-                    <p style="margin: 10px 0;">Dynamic algorithmic generation targeting O(N) constraints.</p>
-                    <span style="font-size: 0.8rem; font-weight: bold; color: #4285F4;">LAUNCH COMPILER &rarr;</span>
+        <section class="stage">
+            <div class="sim-banner tone-rose">
+                <span class="card-icon"><svg width="28" height="28"><use href="#i-mic"/></svg></span>
+                <div>
+                    <h2>Run a full mock interview</h2>
+                    <p>Answer out loud on camera. You get scores for correctness, communication and composure.</p>
                 </div>
+                <button class="btn-main" onclick="navigateTo('view-setup')">Start interview</button>
             </div>
-            <div class="resource-card" onclick="launchOA('amazon')">
-                <div class="card-content">
-                    <span class="card-kicker">Assessment simulator</span>
-                    <h3 style="color: #FF9900;">Amazon Performance OA</h3>
-                    <p style="margin: 10px 0;">Dynamic logistics and stream processing challenges.</p>
-                    <span style="font-size: 0.8rem; font-weight: bold; color: #FF9900;">LAUNCH COMPILER &rarr;</span>
-                </div>
-            </div>
-        </div>
+        </section>
 
-        <div class="cta-banner">
-            <div>
-                <h2 style="color: white;">Ready for full simulation?</h2>
-                <p style="color: rgba(255,255,255,0.8);">Initiate the live voice-response interface with real-time biometric tracking.</p>
+        <section class="stage">
+            <h2 class="section-title">Recent mock interviews</h2>
+            <div class="panel-card flush">
+                <div id="historyEmptyState" class="empty-state" style="display: none;">
+                    Your mock interviews will show up here after you finish your first one.
+                </div>
+                <div class="table-scroll">
+                    <table class="history-table" id="historyTable" style="display: none;">
+                        <thead>
+                            <tr>
+                                <th>Date</th>
+                                <th>Overall</th>
+                                <th>Technical</th>
+                                <th>Communication</th>
+                                <th>Composure</th>
+                            </tr>
+                        </thead>
+                        <tbody id="historyTableBody"></tbody>
+                    </table>
+                </div>
+                <div id="historyLoadingState" class="table-loading" style="display: none;">
+                    Loading your interview...
+                </div>
             </div>
-            <button class="btn-main" style="background: white; color: var(--bg-base); padding: 16px 32px;" onclick="navigateTo('view-setup')">Deploy Simulator</button>
-        </div>
+        </section>
     </div>
 
     <div id="view-oa" class="view">
-        <div style="width: 100%; max-width: 1300px; display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem;">
+        <div class="page-head wide">
             <div>
-                <p class="eyebrow">Online assessment simulator</p>
-                <h2 id="oaTitle">Replicated Assessment Environment</h2>
-                <p style="margin:0; font-size:0.9rem;">Verify performance constraints via the Piston multi-language execution API.</p>
+                <h2 id="oaTitle">Coding test</h2>
+                <p>Write a solution, run it, then submit for grading.</p>
             </div>
-            <button class="btn-outline" onclick="navigateTo('view-dashboard')">&larr; Terminate Session</button>
+            <div class="page-head-actions">
+                <div class="timer-badge" id="oaTimer">90:00</div>
+                <button class="btn-outline small" onclick="navigateTo('view-dashboard')">Back to dashboard</button>
+            </div>
         </div>
-        <div class="oa-meta-bar">
-            <div class="oa-tabs" id="oaQuestionTabs"></div>
-            <div class="timer-badge" id="oaTimer">90:00</div>
-        </div>
+        <div class="oa-meta-bar"><div class="oa-tabs" id="oaQuestionTabs"></div></div>
         <div class="oa-layout">
             <div class="oa-panel">
-                <div class="panel-header"><h4>Problem Statement (Dynamic AI Generation)</h4></div>
-                <div class="panel-body" id="oaProblemText" style="line-height: 1.6; font-size: 1.05rem;"></div>
+                <div class="panel-header"><h4>Problem</h4></div>
+                <div class="panel-body" id="oaProblemText"></div>
                 <div class="oa-actions">
-                    <button class="btn-outline" onclick="moveOAQuestion(-1)">Previous</button>
-                    <button class="btn-main" style="padding: 10px 18px;" onclick="moveOAQuestion(1)">Next Question</button>
+                    <button class="btn-outline small" onclick="moveOAQuestion(-1)">Previous</button>
+                    <button class="btn-main small" onclick="moveOAQuestion(1)">Next question</button>
                 </div>
             </div>
             <div class="oa-panel">
                 <div class="panel-header">
-                    <div style="display:flex; align-items:center; gap: 0.8rem;">
-                        <h4 style="margin:0;">Interactive Terminal</h4>
+                    <div class="panel-header-left">
+                        <h4>Code</h4>
                         <select id="languageSelect" class="lang-dropdown" onchange="changeOALanguage()">
                             <option value="python">Python 3.10</option>
                             <option value="javascript">Node.js</option>
@@ -223,9 +252,9 @@
                             <option value="cpp">C++</option>
                         </select>
                     </div>
-                    <div style="display:flex; gap:0.6rem; flex-wrap:wrap;">
-                        <button class="btn-outline" style="padding: 6px 12px; font-size: 0.82rem;" onclick="finishOA()">Submit OA</button>
-                        <button class="btn-main" style="padding: 6px 16px; font-size: 0.85rem;" onclick="runTestCompilation()">Compile & Run</button>
+                    <div class="panel-header-right">
+                        <button class="btn-outline small" onclick="runTestCompilation()">Run</button>
+                        <button class="btn-main small" onclick="finishOA()">Submit</button>
                     </div>
                 </div>
                 <textarea id="editorInput" class="code-editor" spellcheck="false">def solution():
@@ -235,84 +264,80 @@
 # Test your output
 print("System Ready")</textarea>
                 <div class="terminal-output" id="terminalLog">
-                    <span style="color: var(--text-muted);">// System ready. Awaiting code execution payload...</span>
+                    <span style="color: var(--text-muted);">// Output appears here when you run your code.</span>
                 </div>
             </div>
         </div>
     </div>
 
     <div id="view-setup" class="view">
-        <div style="width: 100%; max-width: 1000px; margin: 0 auto 2rem auto; display: flex; justify-content: flex-start;">
-            <button class="btn-outline" onclick="navigateTo('view-dashboard')">&larr; Return to Workspace</button>
+        <div class="page-head narrow">
+            <button class="btn-outline small" onclick="navigateTo('view-dashboard')">Back to dashboard</button>
         </div>
-        <div style="text-align: center; max-width: 1000px; margin: 0 auto;">
-            <p class="eyebrow">Live simulation</p>
-            <h1>Select Applied Role</h1>
-            <p>Choose the role you are preparing for. FullLoop will use the matching scoring profile and interview track.</p>
-            <div class="setup-grid">
-                <div class="track-card" onclick="startInterviewFlow('swe')">
-                    <span class="card-kicker">Software engineering</span>
-                    <h3>SWE / SDE</h3>
-                    <p style="font-size: 0.9rem; margin-top:10px;">Algorithms, debugging, system design, and engineering tradeoffs.</p>
-                </div>
-                <div class="track-card" onclick="startInterviewFlow('data')">
-                    <span class="card-kicker">Data roles</span>
-                    <h3>Data Analyst / Scientist</h3>
-                    <p style="font-size: 0.9rem; margin-top:10px;">Problem solving, metrics, experimentation, and data reasoning.</p>
-                </div>
-                <div class="track-card" onclick="startInterviewFlow('frontend')">
-                    <span class="card-kicker">Product engineering</span>
-                    <h3>Frontend Engineer</h3>
-                    <p style="font-size: 0.9rem; margin-top:10px;">UI architecture, performance, accessibility, and debugging.</p>
-                </div>
-                <div class="track-card" onclick="startInterviewFlow('behavioral')">
-                    <span class="card-kicker">Communication loop</span>
-                    <h3>Behavioral / HR</h3>
-                    <p style="font-size: 0.9rem; margin-top:10px;">STAR answers, conflict, ownership, pressure, and communication.</p>
-                </div>
-            </div>
+        <div class="setup-intro">
+            <h1>Which role are you interviewing for?</h1>
+            <p class="lede">FullLoop picks the question track and scoring that match the role.</p>
+        </div>
+        <div class="setup-grid">
+            <button class="track-card tone-sky" onclick="startInterviewFlow('swe')">
+                <span class="card-icon"><svg width="26" height="26"><use href="#i-code"/></svg></span>
+                <h3>Software engineer</h3>
+                <p>Algorithms, debugging, system design and engineering tradeoffs.</p>
+            </button>
+            <button class="track-card tone-sun" onclick="startInterviewFlow('data')">
+                <span class="card-icon"><svg width="26" height="26"><use href="#i-chart"/></svg></span>
+                <h3>Data analyst or scientist</h3>
+                <p>Problem solving, metrics, experiments and data reasoning.</p>
+            </button>
+            <button class="track-card tone-lav" onclick="startInterviewFlow('frontend')">
+                <span class="card-icon"><svg width="26" height="26"><use href="#i-eye"/></svg></span>
+                <h3>Frontend engineer</h3>
+                <p>UI architecture, performance, accessibility and debugging.</p>
+            </button>
+            <button class="track-card tone-peach" onclick="startInterviewFlow('behavioral')">
+                <span class="card-icon"><svg width="26" height="26"><use href="#i-chat"/></svg></span>
+                <h3>Behavioral and HR</h3>
+                <p>STAR answers, conflict, ownership and staying calm under pressure.</p>
+            </button>
         </div>
     </div>
 
     <div id="view-interview" class="view">
-        <div style="width: 100%; max-width: 1200px; display: flex; justify-content: space-between; align-items: center;">
+        <div class="page-head wide">
             <div>
-                <p class="eyebrow">Mock interview room</p>
-                <h2 id="roundTitleText">Initializing Telemetry...</h2>
+                <h2 id="roundTitleText">Getting ready...</h2>
+                <p>Answer out loud. Your camera and microphone stay in your browser.</p>
             </div>
-            <button class="btn-outline" onclick="navigateTo('view-dashboard')">Exit Interview</button>
+            <button class="btn-outline small" onclick="navigateTo('view-dashboard')">Exit interview</button>
         </div>
         <div class="dashboard-layout">
             <div class="sidebar">
                 <div class="video-container"><video id="webcam" autoplay playsinline muted></video></div>
                 <div class="metrics-panel">
-                    <div class="metric-row"><span>Subject Tracking</span><span id="presenceBadge" class="status-badge" style="background:rgba(245,158,11,0.15); color:var(--warning);">CALIBRATING</span></div>
-                    <div class="metric-row"><span>Attention Lock</span><span id="gazeBadge" class="status-badge" style="background:rgba(245,158,11,0.15); color:var(--warning);">CALIBRATING</span></div>
+                    <div class="metric-row"><span>Face</span><span id="presenceBadge" class="status-badge" style="background:rgba(245,158,11,0.15); color:var(--warning);">CALIBRATING</span></div>
+                    <div class="metric-row"><span>Focus</span><span id="gazeBadge" class="status-badge" style="background:rgba(245,158,11,0.15); color:var(--warning);">CALIBRATING</span></div>
                 </div>
             </div>
             <div class="main-panel">
-                <div class="transcript-box">
-                    <h4 style="color:var(--primary); font-size:0.8rem; letter-spacing:1px; margin-bottom:10px;">EVALUATOR</h4>
-                    <div id="aiText" class="ai-text">Connecting terminal pipelines to core analytics network...</div>
+                <div class="transcript-box tone-sky">
+                    <h4>Interviewer</h4>
+                    <div id="aiText" class="ai-text">Connecting...</div>
                 </div>
                 <div class="transcript-box">
-                    <h4 style="color:var(--text-muted); font-size:0.8rem; letter-spacing:1px; margin-bottom:10px;">VOCAL STREAM</h4>
-                    <p id="userText" style="color: var(--text-muted); font-style: italic; margin:0;">System standby...</p>
+                    <h4>Your answer</h4>
+                    <p id="userText" class="user-text">Waiting for you to start.</p>
                 </div>
-                <div style="display: flex; justify-content: flex-end;">
-                    <button id="startBtn" class="btn-main" disabled>Awaiting Handshake</button>
+                <div class="main-actions">
+                    <button id="startBtn" class="btn-main" disabled>Getting ready</button>
                 </div>
             </div>
         </div>
     </div>
 
-
-    <!-- Self-report confidence overlay (shown after each answer) -->
     <div id="selfReportOverlay" class="self-report-overlay">
         <div class="self-report-card">
-            <p class="eyebrow">Quick check-in</p>
             <h3>How confident did you feel about that answer?</h3>
-            <p style="font-size:0.88rem; margin-top:0.4rem;">Takes one tap. Helps calibrate your session scores.</p>
+            <p>One tap. It helps calibrate your scores.</p>
             <div class="confidence-buttons">
                 <button class="conf-btn" data-value="1" onclick="submitSelfReport(1)" aria-label="Not at all confident">😰<span>Not at all</span></button>
                 <button class="conf-btn" data-value="2" onclick="submitSelfReport(2)" aria-label="Unsure">😟<span>Unsure</span></button>
@@ -324,59 +349,103 @@ print("System Ready")</textarea>
         </div>
     </div>
 
-    <!-- Dedicated report view -->
     <div id="view-report" class="view">
-        <div style="width:100%; max-width:1100px; display:flex; justify-content:space-between; align-items:center; margin-bottom:2rem;">
+        <div class="page-head report-head">
             <div>
-                <p class="eyebrow">Session complete</p>
-                <h2 id="reportRoleLabel">Interview Report</h2>
+                <h2 id="reportRoleLabel">Interview report</h2>
+                <p>Here is how that session went.</p>
             </div>
-            <div style="display:flex; gap:0.75rem;">
-                <button class="btn-outline" onclick="navigateTo('view-setup')">Practice Again</button>
-                <button class="btn-outline" onclick="navigateTo('view-dashboard')">← Dashboard</button>
+            <div class="page-head-actions">
+                <button class="btn-outline small" onclick="navigateTo('view-setup')">Practice again</button>
+                <button class="btn-main small" onclick="navigateTo('view-dashboard')">Back to dashboard</button>
             </div>
         </div>
 
-        <div class="report-page" style="width:100%; max-width:1100px;">
-
-            <!-- Top row: overall score + radar -->
+        <div class="report-page">
             <div class="report-top-row">
-                <div class="report-overall-card">
-                    <p class="eyebrow">Overall score</p>
-                    <div class="report-overall-num" id="reportOverallScore">—</div>
-                    <p id="reportWeakNote" style="margin-top:0.75rem; font-size:0.88rem;"></p>
+                <div class="report-overall-card tone-mint">
+                    <h3>Overall score</h3>
+                    <div class="report-overall-num" id="reportOverallScore">&mdash;</div>
+                    <p id="reportWeakNote"></p>
                     <div class="report-composite-pills" id="reportCompositePills"></div>
                 </div>
                 <div class="report-radar-card">
-                    <p class="eyebrow" style="margin-bottom:1rem;">Composite breakdown</p>
-                    <div style="position:relative; height:260px;">
-                        <canvas id="radarChart"></canvas>
-                    </div>
+                    <h3>Score breakdown</h3>
+                    <div class="radar-box"><canvas id="radarChart"></canvas></div>
                 </div>
             </div>
 
-            <!-- Topic bars -->
             <div class="report-section">
-                <h4 class="report-section-title">Topic scores</h4>
+                <h3 class="report-section-title">Topic scores</h3>
                 <div id="reportTopicBars" class="topic-score-list"></div>
             </div>
 
-            <!-- Per-question breakdown -->
             <div class="report-section">
-                <h4 class="report-section-title">Question breakdown</h4>
+                <h3 class="report-section-title">Question by question</h3>
                 <div id="reportAnswerList" class="answer-review-list"></div>
             </div>
-
         </div>
     </div>
 
     <div id="prepModal" class="modal-overlay" onclick="closePrepModal()">
         <div class="modal-content" onclick="event.stopPropagation()">
-            <button class="close-modal" onclick="closePrepModal()">&times;</button>
+            <button class="close-modal" onclick="closePrepModal()" aria-label="Close">&times;</button>
             <div id="modalBody" class="modal-body-content"></div>
         </div>
     </div>
 
+    <script>
+    (function () {
+        if (window.Chart) {
+            Chart.defaults.font.family = "Nunito, sans-serif";
+            Chart.defaults.color = "#5B6678";
+        }
+        var reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        var dot = document.getElementById("loopDot");
+        if (reduce && dot) dot.remove();
+
+        var email = document.getElementById("authEmail");
+        var pass = document.getElementById("authPassword");
+        var stepEmail = document.getElementById("stepEmail");
+        var stepPass = document.getElementById("stepPassword");
+        var err = document.getElementById("authError");
+
+        function goPassword() {
+            var v = email.value.trim();
+            if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v)) {
+                email.classList.add("invalid");
+                email.focus();
+                return;
+            }
+            email.classList.remove("invalid");
+            document.getElementById("emailEcho").textContent = v;
+            stepEmail.classList.remove("is-current");
+            stepPass.classList.add("is-current");
+            err.textContent = "";
+            pass.focus();
+        }
+        function goEmail() {
+            stepPass.classList.remove("is-current");
+            stepEmail.classList.add("is-current");
+            email.focus();
+        }
+
+        document.getElementById("emailNext").addEventListener("click", goPassword);
+        document.getElementById("backToEmail").addEventListener("click", goEmail);
+        email.addEventListener("input", function () { email.classList.remove("invalid"); });
+        document.getElementById("togglePassword").addEventListener("click", function (e) {
+            var show = pass.type === "password";
+            pass.type = show ? "text" : "password";
+            e.currentTarget.textContent = show ? "Hide" : "Show";
+            e.currentTarget.setAttribute("aria-pressed", String(show));
+        });
+        document.getElementById("loginForm").addEventListener("submit", function (e) {
+            e.preventDefault();
+            if (stepEmail.classList.contains("is-current")) goPassword();
+            else if (typeof window.handleLogin === "function") window.handleLogin();
+        });
+    })();
+    </script>
     <script type="module" src="app.js"></script>
 </body>
 </html>

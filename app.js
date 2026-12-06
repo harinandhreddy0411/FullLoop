@@ -2,11 +2,6 @@ import { FilesetResolver, FaceLandmarker } from "https://cdn.jsdelivr.net/npm/@m
 import { scoreSession, CONFIG } from "./scoring.js";
 import { loadFerModel, inferFrame, computeTensionProxy, isFerReady } from "./fer.js";
 
-// Boot Pendo SDK with an anonymous visitor.
-// The SDK resolves visitor from cookies/localStorage if available,
-// otherwise falls back to a new anonymous visitor.
-pendo.initialize({ visitor: { id: '' } });
-
 // ==========================================
 // 1. API CONFIGURATION & AUTO-DISCOVERY
 // ==========================================
@@ -320,9 +315,6 @@ async function callGeminiDynamic(promptText) {
 }
 
 window.navigateTo = function(viewId) {
-    if (viewId === 'view-login') {
-        pendo.clearSession();
-    }
     document.querySelectorAll('.view, .dashboard-view').forEach(el => el.classList.remove('active-view'));
     document.getElementById(viewId).classList.add('active-view');
     window.scrollTo(0,0);
@@ -347,37 +339,43 @@ window.navigateTo = function(viewId) {
 };
 
 window.handleLogin = async function() {
-    const emailInput = document.getElementById('authEmail').value;
+    const emailInput = document.getElementById('authEmail').value.trim();
     const passwordInput = document.getElementById('authPassword').value;
     const btn = document.getElementById('loginBtn');
-    if(!emailInput || !passwordInput) { alert("Please enter both email and password."); return; }
+    const errBox = document.getElementById('authError');
+    const showError = (msg) => { errBox.textContent = msg; };
+    showError("");
+    if (!emailInput || !passwordInput) { showError("Enter your email and a password."); return; }
+    if (passwordInput.length < 6) { showError("Your password needs at least 6 characters."); return; }
 
-    btn.textContent = "Authenticating..."; btn.disabled = true;
+    btn.textContent = "Signing in..."; btn.disabled = true;
     try {
         let { data, error } = await supabase.auth.signInWithPassword({ email: emailInput, password: passwordInput });
         if (error && (error.status === 400 || error.message.toLowerCase().includes("invalid"))) {
-            btn.textContent = "Creating new account...";
+            btn.textContent = "Creating your account...";
             const signupResponse = await supabase.auth.signUp({ email: emailInput, password: passwordInput });
             data = signupResponse.data; error = signupResponse.error;
         }
         if (error) throw error;
         currentUser = data.user;
-        pendo.identify({
-            visitor: {
-                id: currentUser.id,
-                email: currentUser.email
-            }
-        });
-        document.getElementById('workspaceTitle').textContent = `Workspace: ${currentUser.email.split('@')[0]}`;
+        document.getElementById('workspaceTitle').textContent = `Hi, ${currentUser.email.split('@')[0]}`;
 
         updateAiUsageDisplay();
         await refreshDashboardProfile();
         navigateTo('view-dashboard');
     } catch (err) {
-        alert("Authentication Error: " + err.message);
+        showError(err.message);
     } finally {
-        btn.textContent = "Authenticate securely"; btn.disabled = false;
+        btn.textContent = "Sign in"; btn.disabled = false;
     }
+};
+
+window.handleLogout = async function() {
+    try { await supabase.auth.signOut(); } catch (e) {}
+    currentUser = null;
+    document.getElementById('authPassword').value = "";
+    document.getElementById('authError').textContent = "";
+    navigateTo('view-login');
 };
 
 // ==========================================
@@ -442,20 +440,20 @@ async function refreshDashboardProfile() {
             data: {
                 labels,
                 datasets: [
-                    { label: 'Overall Readiness', data: overalls, borderColor: '#38BDF8', tension: 0.3, borderWidth: 3 },
-                    { label: 'Technical', data: techScores, borderColor: '#A78BFA', tension: 0.3, borderDash: [5, 5] },
-                    { label: 'Communication', data: commScores, borderColor: '#10B981', tension: 0.3, borderDash: [3, 3] },
-                    { label: 'Composure', data: compScores, borderColor: '#F59E0B', tension: 0.3, borderDash: [3, 3] },
-                    { label: 'Confidence (x20)', data: confScores.map(c => c * 20), borderColor: '#EF4444', tension: 0.3, borderDash: [2, 2], hidden: true }
+                    { label: 'Overall Readiness', data: overalls, borderColor: '#3E6BF2', tension: 0.3, borderWidth: 3 },
+                    { label: 'Technical', data: techScores, borderColor: '#7B67E8', tension: 0.3, borderDash: [5, 5] },
+                    { label: 'Communication', data: commScores, borderColor: '#2DB874', tension: 0.3, borderDash: [3, 3] },
+                    { label: 'Composure', data: compScores, borderColor: '#E7B416', tension: 0.3, borderDash: [3, 3] },
+                    { label: 'Confidence (x20)', data: confScores.map(c => c * 20), borderColor: '#E8527F', tension: 0.3, borderDash: [2, 2], hidden: true }
                 ]
             },
             options: {
                 responsive: true, maintainAspectRatio: false,
                 scales: {
-                    y: { min: 0, max: 100, grid: { color: 'rgba(255,255,255,0.05)' } },
+                    y: { min: 0, max: 100, grid: { color: 'rgba(27,35,51,0.07)' } },
                     x: { grid: { display: false } }
                 },
-                plugins: { legend: { position: 'bottom', labels: { color: '#9CA3AF' } } }
+                plugins: { legend: { position: 'bottom', labels: { color: '#5B6678', usePointStyle: true, boxWidth: 8 } } }
             }
         });
     }
@@ -563,7 +561,7 @@ window.openPrepModal = async function(key) {
         if (isLimitOrQuotaMessage(err.message)) {
             modalBody.innerHTML = getPrepFallbackContent(key);
         } else {
-            modalBody.innerHTML = `<h3 style="color: var(--danger);">Google API Connection Failed</h3><p style="color:#ffb86c;">${err.message}</p>`;
+            modalBody.innerHTML = `<h3 style="color: var(--danger);">Google API Connection Failed</h3><p style="color:var(--warning);">${err.message}</p>`;
         }
     }
 };
@@ -772,7 +770,7 @@ window.launchOA = async function(companyKey) {
             terminal.innerHTML = `<span style="color: var(--warning);">[System] AI quota is temporarily unavailable. Loaded built-in practice problem instead.</span>`;
             startOATimer(); // Start timer for fallback practice problem
         } else {
-            problemText.innerHTML = `<span style="color: var(--danger); font-weight: bold;">API REJECTED REQUEST:</span><br><br><span style="color: #ffb86c;">${err.message}</span>`;
+            problemText.innerHTML = `<span style="color: var(--danger); font-weight: bold;">API REJECTED REQUEST:</span><br><br><span style="color: var(--warning);">${err.message}</span>`;
         }
     }
 };
@@ -869,7 +867,7 @@ window.runTestCompilation = async function() {
         } else if (result.status !== "0" && result.status !== 0) {
             terminal.innerHTML += `<br><span style="color: var(--warning);">[Runtime Exception]</span><br><pre style="margin:0; white-space: pre-wrap; font-family:'Fira Code';">${result.stderr || result.stdout}</pre>`;
         } else {
-            terminal.innerHTML += `<br><span style="color: var(--success);">[Execution Complete] Output:</span><br><pre style="margin:0; white-space: pre-wrap; color: #A7F3D0; font-family:'Fira Code';">${result.stdout}</pre>`;
+            terminal.innerHTML += `<br><span style="color: var(--success);">[Execution Complete] Output:</span><br><pre style="margin:0; white-space: pre-wrap; color: var(--success); font-family:'Fira Code';">${result.stdout}</pre>`;
         }
     } catch (err) {
         terminal.innerHTML += `<br><span style="color: var(--danger);">[Server Error] Could not reach execution engine: ${err.message}</span>`;
@@ -1261,7 +1259,7 @@ function predictWebcamLoop() {
         const gazeBadge = document.getElementById('gazeBadge');
 
         if (results.faceLandmarks && results.faceLandmarks.length > 0) {
-            presenceBadge.textContent = "LOCK_ACQUIRED"; presenceBadge.style.color = "var(--success)";
+            presenceBadge.textContent = "Face found"; presenceBadge.style.color = "var(--success)";
 
             // Extract face bounding box from landmarks for FER cropping
             const lm = results.faceLandmarks[0];
@@ -1292,14 +1290,14 @@ function predictWebcamLoop() {
                     if (isAttentive) attentiveSamples++;
                 }
                 if (!isAttentive) {
-                    gazeBadge.textContent = "DEVIATED_FOCUS"; gazeBadge.style.color = "var(--warning)";
+                    gazeBadge.textContent = "Looking away"; gazeBadge.style.color = "var(--warning)";
                 } else {
-                    gazeBadge.textContent = "PRIMARY_FOCUS"; gazeBadge.style.color = "var(--success)";
+                    gazeBadge.textContent = "Focused"; gazeBadge.style.color = "var(--success)";
                 }
             }
         } else {
-            presenceBadge.textContent = "SIGNAL_LOST"; presenceBadge.style.color = "var(--danger)";
-            gazeBadge.textContent = "NULL"; gazeBadge.style.color = "var(--danger)";
+            presenceBadge.textContent = "No face found"; presenceBadge.style.color = "var(--danger)";
+            gazeBadge.textContent = "No signal"; gazeBadge.style.color = "var(--danger)";
             lastFaceBbox = null;
         }
     }
@@ -1611,9 +1609,9 @@ async function renderInterviewReport(isHistorical = false) {
                     result.composites.communication ?? 0,
                     result.composites.composure ?? 0
                 ],
-                backgroundColor: 'rgba(56,189,248,0.15)',
-                borderColor: '#38BDF8',
-                pointBackgroundColor: '#A78BFA',
+                backgroundColor: 'rgba(62,107,242,0.16)',
+                borderColor: '#3E6BF2',
+                pointBackgroundColor: '#7B67E8',
                 pointBorderColor: '#fff',
                 pointRadius: 5,
                 borderWidth: 2
@@ -1625,10 +1623,10 @@ async function renderInterviewReport(isHistorical = false) {
             scales: {
                 r: {
                     min: 0, max: 100,
-                    ticks: { stepSize: 25, color: '#9CA3AF', backdropColor: 'transparent', font: { size: 11 } },
-                    grid: { color: 'rgba(255,255,255,0.08)' },
-                    angleLines: { color: 'rgba(255,255,255,0.08)' },
-                    pointLabels: { color: '#CBD5E1', font: { size: 13, weight: '600' } }
+                    ticks: { stepSize: 25, color: '#5B6678', backdropColor: 'transparent', font: { size: 11 } },
+                    grid: { color: 'rgba(27,35,51,0.08)' },
+                    angleLines: { color: 'rgba(27,35,51,0.08)' },
+                    pointLabels: { color: '#3B4657', font: { size: 13, weight: '600' } }
                 }
             },
             plugins: {
@@ -1691,7 +1689,7 @@ async function renderInterviewReport(isHistorical = false) {
 if (typeof CodeMirror !== 'undefined' && document.getElementById('editorInput')) {
     window.cmEditor = CodeMirror.fromTextArea(document.getElementById('editorInput'), {
         mode: 'python',
-        theme: 'dracula',
+        theme: 'eclipse',
         lineNumbers: true,
         indentUnit: 4,
         matchBrackets: true,
