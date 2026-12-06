@@ -1,4 +1,4 @@
-# Novus AI — Interview Simulator — Handoff (Updated)
+# FullLoop (formerly Novus AI) — Complete Interview Prep — Handoff (Updated)
 
 Continuation doc for a teammate picking up the project. Covers what the product
 is, the current state after the latest work session, what's working, what's
@@ -8,7 +8,7 @@ half-done, the exact open bugs, and the next steps in priority order.
 
 ## 1. What the project is
 
-**Novus AI** is a client-side, AI-powered mock interview web app. The loop:
+**FullLoop** is a client-side, AI-powered mock interview web app. The loop:
 
 1. User logs in (Supabase auth) and picks a **role** (SWE / Data / Frontend / Behavioral).
 2. The app asks questions from a **fixed, topic-tagged bank** for that role.

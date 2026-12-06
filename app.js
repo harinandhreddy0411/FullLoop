@@ -176,21 +176,21 @@ function getPrepFallbackContent(key) {
     const guides = {
         dsa: `
             <h2>Data Structures & Algorithms Prep Guide</h2>
-            <p>AI is temporarily unavailable, so Novus loaded the built-in DSA crash guide.</p>
+            <p>AI is temporarily unavailable, so FullLoop loaded the built-in DSA crash guide.</p>
             <h3>Core Roadmap</h3>
             <ul><li>Arrays, strings, hashing, stacks, queues, linked lists, trees, graphs, heaps, tries, dynamic programming, and greedy algorithms.</li><li>Practice recognizing patterns before memorizing solutions.</li><li>For every problem, state brute force, optimize, then explain complexity.</li></ul>
             <h3>High-Value Patterns</h3>
             <ul><li>Two pointers and sliding window for contiguous ranges.</li><li>BFS/DFS for graph traversal, connected components, and shortest path in unweighted graphs.</li><li>Binary search for sorted spaces and answer search.</li><li>DP when choices overlap and subproblems repeat.</li></ul>`,
         sysdesign: `
             <h2>System Design Prep Guide</h2>
-            <p>AI is temporarily unavailable, so Novus loaded the built-in system design guide.</p>
+            <p>AI is temporarily unavailable, so FullLoop loaded the built-in system design guide.</p>
             <h3>Interview Structure</h3>
             <ul><li>Clarify requirements, scale, read/write ratio, latency, availability, and consistency needs.</li><li>Design APIs, data model, high-level architecture, bottlenecks, and tradeoffs.</li><li>Discuss caching, load balancing, queues, database sharding, monitoring, and failure handling.</li></ul>
             <h3>Must-Know Concepts</h3>
             <ul><li>CAP theorem, horizontal scaling, CDN, rate limiting, queues, replication, partitioning, and eventual consistency.</li></ul>`,
         star: `
             <h2>Behavioral Interview Prep Guide</h2>
-            <p>AI is temporarily unavailable, so Novus loaded the built-in behavioral guide.</p>
+            <p>AI is temporarily unavailable, so FullLoop loaded the built-in behavioral guide.</p>
             <h3>STAR Formula</h3>
             <ul><li><strong>Situation:</strong> Give brief context.</li><li><strong>Task:</strong> Explain your responsibility.</li><li><strong>Action:</strong> Focus on what you personally did.</li><li><strong>Result:</strong> Quantify impact and learning.</li></ul>
             <h3>Prepare Stories For</h3>
