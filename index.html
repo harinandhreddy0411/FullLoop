@@ -6,6 +6,8 @@
     <title>FullLoop - Complete Interview Prep</title>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/marked/12.0.2/marked.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/dompurify/3.1.6/purify.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.20.0/dist/tf.min.js"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.13/codemirror.min.css">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.13/theme/eclipse.min.css">
@@ -138,27 +140,56 @@
         <section class="stage">
             <div class="stage-head tone-mint">
                 <span class="stage-mark"><svg width="20" height="20"><use href="#i-layers"/></svg></span>
-                <div><h2>Learn</h2><p>Study guides written by AI when you ask for them.</p></div>
+                <div><h2>Learn</h2><p>Ask for a lesson on any topic, or start from a free course below.</p></div>
+            </div>
+            <div class="lesson-ask">
+                <input id="lessonInput" type="text" maxlength="120" placeholder="Try: Dijkstra's algorithm, consistent hashing, tell me about a failure" onkeydown="if(event.key==='Enter')askLesson()">
+                <button class="btn-main small" onclick="askLesson()">Get lesson</button>
+            </div>
+            <div class="chip-row">
+                <button class="chip" onclick="askLesson('Sliding window technique')">Sliding window</button>
+                <button class="chip" onclick="askLesson('Dynamic programming from scratch')">Dynamic programming</button>
+                <button class="chip" onclick="askLesson('Graph traversal BFS and DFS')">Graphs</button>
+                <button class="chip" onclick="askLesson('Design a URL shortener')">URL shortener design</button>
+                <button class="chip" onclick="askLesson('Answering behavioral questions with STAR')">STAR answers</button>
             </div>
             <div class="card-grid">
-                <button class="resource-card tone-mint" onclick="openPrepModal('dsa')">
+                <a class="resource-card tone-mint" href="https://neetcode.io/roadmap" target="_blank" rel="noopener">
                     <span class="card-icon"><svg width="26" height="26"><use href="#i-code"/></svg></span>
-                    <h3>Data structures and algorithms</h3>
-                    <p>Graphs, dynamic programming, two pointers and complexity, explained step by step.</p>
-                    <span class="card-action">Open guide</span>
-                </button>
-                <button class="resource-card tone-lav" onclick="openPrepModal('sysdesign')">
+                    <h3>NeetCode roadmap</h3>
+                    <p>A free, ordered path through the patterns that coding interviews test.</p>
+                    <span class="card-action">Open site</span>
+                </a>
+                <a class="resource-card tone-sky" href="https://visualgo.net" target="_blank" rel="noopener">
+                    <span class="card-icon"><svg width="26" height="26"><use href="#i-eye"/></svg></span>
+                    <h3>VisuAlgo</h3>
+                    <p>Watch data structures and algorithms run step by step.</p>
+                    <span class="card-action">Open site</span>
+                </a>
+                <a class="resource-card tone-lav" href="https://github.com/donnemartin/system-design-primer" target="_blank" rel="noopener">
                     <span class="card-icon"><svg width="26" height="26"><use href="#i-layers"/></svg></span>
-                    <h3>System design</h3>
-                    <p>Scaling, microservices, the CAP theorem and database sharding, with diagrams in words.</p>
-                    <span class="card-action">Open guide</span>
-                </button>
-                <button class="resource-card tone-peach" onclick="openPrepModal('star')">
+                    <h3>System design primer</h3>
+                    <p>A free, widely used guide to designing large systems.</p>
+                    <span class="card-action">Open on GitHub</span>
+                </a>
+                <a class="resource-card tone-sun" href="https://ocw.mit.edu/courses/6-006-introduction-to-algorithms-spring-2020/" target="_blank" rel="noopener">
+                    <span class="card-icon"><svg width="26" height="26"><use href="#i-chart"/></svg></span>
+                    <h3>MIT 6.006 Algorithms</h3>
+                    <p>Full university lectures and notes, free from MIT OpenCourseWare.</p>
+                    <span class="card-action">Open course</span>
+                </a>
+                <a class="resource-card tone-peach" href="https://www.techinterviewhandbook.org" target="_blank" rel="noopener">
                     <span class="card-icon"><svg width="26" height="26"><use href="#i-chat"/></svg></span>
-                    <h3>Behavioral answers</h3>
-                    <p>Use the STAR method for leadership, failure and conflict questions.</p>
-                    <span class="card-action">Open guide</span>
-                </button>
+                    <h3>Tech Interview Handbook</h3>
+                    <p>Study plans, resume tips and behavioral question guides.</p>
+                    <span class="card-action">Open site</span>
+                </a>
+                <a class="resource-card tone-rose" href="https://cp-algorithms.com" target="_blank" rel="noopener">
+                    <span class="card-icon"><svg width="26" height="26"><use href="#i-terminal"/></svg></span>
+                    <h3>CP-Algorithms</h3>
+                    <p>Clear write-ups of advanced algorithms, with code.</p>
+                    <span class="card-action">Open site</span>
+                </a>
             </div>
         </section>
 
@@ -276,30 +307,16 @@ print("System Ready")</textarea>
             <button class="btn-outline small" onclick="navigateTo('view-dashboard')">Back to dashboard</button>
         </div>
         <div class="setup-intro">
-            <h1>Which role are you interviewing for?</h1>
-            <p class="lede">FullLoop picks the question track and scoring that match the role.</p>
+            <h1>Start a mock interview</h1>
+            <p class="lede">One conversation, the way real interviews go. You introduce yourself, get a coding problem, and think out loud while the interviewer asks follow-up questions based on what you say.</p>
         </div>
-        <div class="setup-grid">
-            <button class="track-card tone-sky" onclick="startInterviewFlow('swe')">
-                <span class="card-icon"><svg width="26" height="26"><use href="#i-code"/></svg></span>
-                <h3>Software engineer</h3>
-                <p>Algorithms, debugging, system design and engineering tradeoffs.</p>
-            </button>
-            <button class="track-card tone-sun" onclick="startInterviewFlow('data')">
-                <span class="card-icon"><svg width="26" height="26"><use href="#i-chart"/></svg></span>
-                <h3>Data analyst or scientist</h3>
-                <p>Problem solving, metrics, experiments and data reasoning.</p>
-            </button>
-            <button class="track-card tone-lav" onclick="startInterviewFlow('frontend')">
-                <span class="card-icon"><svg width="26" height="26"><use href="#i-eye"/></svg></span>
-                <h3>Frontend engineer</h3>
-                <p>UI architecture, performance, accessibility and debugging.</p>
-            </button>
-            <button class="track-card tone-peach" onclick="startInterviewFlow('behavioral')">
-                <span class="card-icon"><svg width="26" height="26"><use href="#i-chat"/></svg></span>
-                <h3>Behavioral and HR</h3>
-                <p>STAR answers, conflict, ownership and staying calm under pressure.</p>
-            </button>
+        <div class="setup-grid single">
+            <div class="track-card tone-sky static">
+                <h3>What to expect</h3>
+                <p>About 15 minutes. You talk through your approach, then explain complexity, then write code in a scratchpad the interviewer can read. There are no interruptions until the end, when you rate how confident you felt once.</p>
+                <p class="setup-note">Works best in Chrome or Edge with a microphone. Your camera video never leaves your browser.</p>
+                <button class="btn-main" onclick="startInterviewFlow()">Begin interview</button>
+            </div>
         </div>
     </div>
 
@@ -307,7 +324,7 @@ print("System Ready")</textarea>
         <div class="page-head wide">
             <div>
                 <h2 id="roundTitleText">Getting ready...</h2>
-                <p>Answer out loud. Your camera and microphone stay in your browser.</p>
+                <p>Talk through your thinking out loud. Click Finish answer when you are done speaking.</p>
             </div>
             <button class="btn-outline small" onclick="navigateTo('view-dashboard')">Exit interview</button>
         </div>
@@ -324,9 +341,17 @@ print("System Ready")</textarea>
                     <h4>Interviewer</h4>
                     <div id="aiText" class="ai-text">Connecting...</div>
                 </div>
+                <div class="transcript-box tone-peach" id="liveProblem" hidden>
+                    <h4 id="liveProblemTitle"></h4>
+                    <div id="liveProblemText" class="problem-text"></div>
+                </div>
                 <div class="transcript-box">
                     <h4>Your answer</h4>
                     <p id="userText" class="user-text">Waiting for you to start.</p>
+                </div>
+                <div class="transcript-box" id="liveScratch" hidden>
+                    <h4>Scratchpad</h4>
+                    <textarea id="liveCode" class="scratchpad" rows="9" spellcheck="false" placeholder="Write pseudocode or code here. The interviewer reads it with your next answer."></textarea>
                 </div>
                 <div class="main-actions">
                     <button id="startBtn" class="btn-main" disabled>Getting ready</button>
@@ -337,7 +362,7 @@ print("System Ready")</textarea>
 
     <div id="selfReportOverlay" class="self-report-overlay">
         <div class="self-report-card">
-            <h3>How confident did you feel about that answer?</h3>
+            <h3>How confident did you feel in this interview?</h3>
             <p>One tap. It helps calibrate your scores.</p>
             <div class="confidence-buttons">
                 <button class="conf-btn" data-value="1" onclick="submitSelfReport(1)" aria-label="Not at all confident">😰<span>Not at all</span></button>
@@ -368,6 +393,7 @@ print("System Ready")</textarea>
                     <h3>Overall score</h3>
                     <div class="report-overall-num" id="reportOverallScore">&mdash;</div>
                     <p id="reportWeakNote"></p>
+                    <div id="reportFeedback" class="report-feedback"></div>
                     <p id="reportSaveNote" class="save-note" style="display:none"></p>
                     <div class="report-composite-pills" id="reportCompositePills"></div>
                 </div>
@@ -383,7 +409,7 @@ print("System Ready")</textarea>
             </div>
 
             <div class="report-section">
-                <h3 class="report-section-title">Question by question</h3>
+                <h3 class="report-section-title">What you said</h3>
                 <div id="reportAnswerList" class="answer-review-list"></div>
             </div>
         </div>

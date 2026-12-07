@@ -167,33 +167,6 @@ function isLimitOrQuotaMessage(message) {
     return lowerMessage.includes("quota") || lowerMessage.includes("rate-limit") || lowerMessage.includes("rate limit") || lowerMessage.includes("daily ai limit") || lowerMessage.includes("high demand") || lowerMessage.includes("overloaded") || lowerMessage.includes("unavailable");
 }
 
-function getPrepFallbackContent(key) {
-    const guides = {
-        dsa: `
-            <h2>Data Structures & Algorithms Prep Guide</h2>
-            <p>AI is temporarily unavailable, so FullLoop loaded the built-in DSA crash guide.</p>
-            <h3>Core Roadmap</h3>
-            <ul><li>Arrays, strings, hashing, stacks, queues, linked lists, trees, graphs, heaps, tries, dynamic programming, and greedy algorithms.</li><li>Practice recognizing patterns before memorizing solutions.</li><li>For every problem, state brute force, optimize, then explain complexity.</li></ul>
-            <h3>High-Value Patterns</h3>
-            <ul><li>Two pointers and sliding window for contiguous ranges.</li><li>BFS/DFS for graph traversal, connected components, and shortest path in unweighted graphs.</li><li>Binary search for sorted spaces and answer search.</li><li>DP when choices overlap and subproblems repeat.</li></ul>`,
-        sysdesign: `
-            <h2>System Design Prep Guide</h2>
-            <p>AI is temporarily unavailable, so FullLoop loaded the built-in system design guide.</p>
-            <h3>Interview Structure</h3>
-            <ul><li>Clarify requirements, scale, read/write ratio, latency, availability, and consistency needs.</li><li>Design APIs, data model, high-level architecture, bottlenecks, and tradeoffs.</li><li>Discuss caching, load balancing, queues, database sharding, monitoring, and failure handling.</li></ul>
-            <h3>Must-Know Concepts</h3>
-            <ul><li>CAP theorem, horizontal scaling, CDN, rate limiting, queues, replication, partitioning, and eventual consistency.</li></ul>`,
-        star: `
-            <h2>Behavioral Interview Prep Guide</h2>
-            <p>AI is temporarily unavailable, so FullLoop loaded the built-in behavioral guide.</p>
-            <h3>STAR Formula</h3>
-            <ul><li><strong>Situation:</strong> Give brief context.</li><li><strong>Task:</strong> Explain your responsibility.</li><li><strong>Action:</strong> Focus on what you personally did.</li><li><strong>Result:</strong> Quantify impact and learning.</li></ul>
-            <h3>Prepare Stories For</h3>
-            <ul><li>Leadership, conflict, failure, ambiguity, tight deadlines, learning quickly, and helping a teammate.</li></ul>`
-    };
-    return guides[key] || guides.dsa;
-}
-
 function getOAFallbackQuestions(companyKey) {
     return [
         {
@@ -553,43 +526,32 @@ window.loadHistoricalSession = async function(id) {
 // ==========================================
 // 2. DYNAMIC TEXTBOOK GENERATOR
 // ==========================================
-window.openPrepModal = async function(key) {
+window.askLesson = async function(topicArg) {
+    const input = document.getElementById('lessonInput');
+    const topic = String(topicArg ?? input?.value ?? '').trim();
+    if (topic.length < 3) { input?.focus(); return; }
+    if (input) input.value = topic;
+
     const modal = document.getElementById('prepModal');
-    const modalBody = document.getElementById('modalBody');
+    const body = document.getElementById('modalBody');
     modal.classList.add('active');
-
-    const cachedGuide = getCachedContent('prep-cache', key);
-    if (cachedGuide) {
-        modalBody.innerHTML = withCachedBadge(cachedGuide, cachedGuide.content);
-        return;
-    }
-
-    modalBody.innerHTML = `
-        <div style="text-align: center; padding: 4rem 2rem;">
-            <div class="loader-ring"></div>
-            <h2 style="color: var(--warning); margin-bottom: 1rem; animation: text-pulse 2s infinite;">Compiling Comprehensive Study Guide...</h2>
-            <p style="color: var(--text-muted);">Generating textbook-grade module via Gemini AI. This usually takes 10-15 seconds...</p>
-            <div style="margin-top: 2rem; display: flex; justify-content: center; gap: 8px;">
-                <span class="loading-dot"></span><span class="loading-dot" style="animation-delay: 0.2s"></span><span class="loading-dot" style="animation-delay: 0.4s"></span>
-            </div>
-        </div>`;
-
-    let specializedPrompt = "";
-    if (key === 'dsa') specializedPrompt = `You are an elite Computer Science Professor teaching an advanced Data Structures and Algorithms masterclass. Generate an exhaustive, textbook-grade, multi-page comprehensive study guide covering the absolute entire ocean of DSA. Include deeply technical sections on Time/Space Complexity, Linear vs Non-Linear Structures, Two Pointers, Graph Theory, and Dynamic Programming. Format using clear HTML tags (<h2>, <h3>, <p>, <ul>, <pre>). Do not use Markdown backticks.`;
-    else if (key === 'sysdesign') specializedPrompt = `You are a Principal Enterprise Systems Architect. Generate an exhaustive, textbook-grade infrastructure manual for Distributed System Design. Include detailed sections on Scaling paradigms, Layer 4 vs Layer 7 Load Balancing, Microservices, Caching Topologies, and Database Sharding (CAP Theorem). Format using clear HTML tags (<h2>, <h3>, <p>, <ul>, <pre>). Do not use Markdown backticks.`;
-    else if (key === 'star') specializedPrompt = `You are an Executive Leadership Recruiter. Generate an exhaustive, definitive textbook manual on mastering behavioral interviews using the STAR method for FAANG+ institutions. Detail Core Leadership Competencies, the Situation/Task phase, deep dive into the Action phase, Quantifying Results, and answering the 'Failure' question. Format using clear HTML tags (<h2>, <h3>, <p>, <ul>, <pre>). Do not use Markdown backticks.`;
+    body.innerHTML = `<div class="lesson-loading"><div class="loader-ring"></div><h2>Preparing your lesson on ${escapeHtml(topic)}</h2><p>New topics take about 15 seconds. Topics someone has already asked for open instantly.</p></div>`;
 
     try {
-        // Using the unified Auto-Discovery function
-        const generatedText = await callGeminiDynamic(specializedPrompt);
-        setCachedContent('prep-cache', key, generatedText);
-        modalBody.innerHTML = generatedText;
+        const { data: { session } } = await supabase.auth.getSession();
+        if (!session?.access_token) throw new Error("Please sign in again.");
+        const response = await fetch(PROXY_URL, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${supabaseKey}`, 'apikey': supabaseKey },
+            body: JSON.stringify({ action: 'lesson', userToken: session.access_token, payload: { topic } })
+        });
+        const result = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(result.error || `HTTP ${response.status}`);
+        const html = window.marked ? window.marked.parse(result.body) : `<pre>${escapeHtml(result.body)}</pre>`;
+        const safe = window.DOMPurify ? window.DOMPurify.sanitize(html) : escapeHtml(result.body);
+        body.innerHTML = `<h1 class="lesson-title">${escapeHtml(result.title)}</h1>${safe}`;
     } catch (err) {
-        if (isLimitOrQuotaMessage(err.message)) {
-            modalBody.innerHTML = getPrepFallbackContent(key);
-        } else {
-            modalBody.innerHTML = `<h3 style="color: var(--danger);">Google API Connection Failed</h3><p style="color:var(--warning);">${err.message}</p>`;
-        }
+        body.innerHTML = `<h3 class="lesson-error">Could not load this lesson</h3><p>${escapeHtml(err.message)}</p>`;
     }
 };
 
@@ -1055,6 +1017,13 @@ const QUESTION_BANK = {
 };
 
 const ROLE_OPTIONS = {
+    full: {
+        label: "Mock interview",
+        round: "LIVE",
+        bankKey: "TECHNICAL",
+        scoringRole: "default",
+        title: "Live mock interview"
+    },
     swe: {
         label: "SWE Intern",
         round: "TECHNICAL",
@@ -1104,21 +1073,27 @@ const userText = document.getElementById('userText');
 const aiText = document.getElementById('aiText');
 const videoElement = document.getElementById('webcam');
 
-window.startInterviewFlow = function(selectedRole) {
-    const roleOption = ROLE_OPTIONS[selectedRole] || ROLE_OPTIONS.swe;
+window.startInterviewFlow = function() {
+    const roleOption = ROLE_OPTIONS.full;
     currentRound = roleOption.round; questionCount = 0;
     interviewSession = createInterviewSession(roleOption);
+    live = { phase: 'idle', history: [], turns: [], problem: null, turnCount: 0 };
     currentQuestion = null;
     questionReadyAt = 0;
     answerStartedAt = 0;
     isRecordingAnswer = false;
+    answerBuffer = '';
     focusSamples = 0;
     attentiveSamples = 0;
     startBtn.style.display = "inline-flex";
-    userText.textContent = "System standby...";
+    userText.textContent = "Waiting for you to start.";
+    aiText.textContent = "Connecting...";
+    document.getElementById('liveProblem').hidden = true;
+    document.getElementById('liveScratch').hidden = true;
+    document.getElementById('liveCode').value = '';
     navigateTo('view-interview');
     document.getElementById('roundTitleText').textContent = roleOption.title;
-    startBtn.textContent = "Start Interview";
+    startBtn.textContent = "Start interview";
     startBtn.disabled = false;
 };
 
@@ -1132,86 +1107,51 @@ function shuffle(arr) {
 }
 
 function createInterviewSession(roleOption) {
-    const bank = QUESTION_BANK[roleOption.bankKey] || QUESTION_BANK.TECHNICAL;
-    const topics = shuffle([...new Set(bank.map(q => q.topic))]);
-    const calibration = topics.map(topic => shuffle(bank.filter(q => q.topic === topic))[0]).filter(Boolean);
     return {
         round: roleOption.round,
         role: roleOption.scoringRole,
         roleLabel: roleOption.label,
-        bank,
-        calibration,
         asked: new Set(),
         answers: [],
         latestScore: null
     };
 }
 
-function pickNextQuestion() {
-    if (!interviewSession) return null;
+let live = null;
+let answerBuffer = '';
+let userStopped = false;
+const MAX_TURNS = 10;
+const PROBLEM_TOPICS = ["Arrays", "Strings", "Hashing", "Trees", "Graphs", "Dynamic Programming", "Greedy", "Binary Search", "Sliding Window"];
 
-    const calibrationQuestion = interviewSession.calibration.find(q => !interviewSession.asked.has(q.id));
-    if (calibrationQuestion) return calibrationQuestion;
-
-    const pool = interviewSession.bank.filter(q => !interviewSession.asked.has(q.id));
-    if (!pool.length) return null;
-
-    // Feature 5: Cross-Session Adaptive Framework
-    const topicScores = interviewSession.latestScore?.topicScores || {};
-    const historicalWeakTopics = intelligenceProfile?.weak_topics?.map(t => t.topic) || [];
-
-    const weights = pool.map(q => {
-        const normalizedTopicScore = topicScores[q.topic] == null ? 0.5 : topicScores[q.topic] / 100;
-        let weight = 1 / (normalizedTopicScore + 0.2); // Smooth to prevent starvation
-        
-        if (historicalWeakTopics.includes(q.topic)) {
-            weight *= 2.0; // Boost probability of cross-session weaknesses safely
-        }
-        return weight;
-    });
-    const total = weights.reduce((sum, weight) => sum + weight, 0);
-    let draw = Math.random() * total;
-    for (let i = 0; i < pool.length; i++) {
-        draw -= weights[i];
-        if (draw <= 0) return pool[i];
-    }
-    return pool[0];
-}
-
-function askNextQuestion() {
-    currentQuestion = pickNextQuestion();
-    if (!currentQuestion) {
-        renderInterviewReport();
-        return;
-    }
-
-    interviewSession.asked.add(currentQuestion.id);
-    const prefix = questionCount === 0 ? "First question." : "Next question.";
-    startBtn.textContent = "Question loading...";
+function interviewerSays(text, record = true) {
+    if (record) live.history.push({ role: 'interviewer', text });
+    startBtn.textContent = "Interviewer speaking...";
     startBtn.disabled = true;
-    speakInterviewerText(`${prefix} ${currentQuestion.prompt}`, () => {
+    speakInterviewerText(text, () => {
         questionReadyAt = performance.now();
-            startRecording();
+        startRecording();
     });
 }
 
 function startRecording() {
     if (!recognition) return;
-    window.speechSynthesis.cancel(); // Immediately silence any lingering AI speech
-    
-    // Add a slight hardware delay so physical speakers stop vibrating before mic listens
+    if (!document.getElementById('view-interview').classList.contains('active-view')) return;
+    window.speechSynthesis.cancel();
     setTimeout(() => {
         answerStartedAt = performance.now();
         isRecordingAnswer = true;
+        userStopped = false;
+        answerBuffer = '';
         focusSamples = 0;
         attentiveSamples = 0;
-        ferFrames = []; // reset frame buffer for this answer
+        ferFrames = [];
+        userText.textContent = "Listening...";
         try {
             recognition.start();
-        } catch(e) {
+        } catch (e) {
             console.warn("Recognition start error:", e);
         }
-        startBtn.textContent = "Finish Answer";
+        startBtn.textContent = "Finish answer";
         startBtn.disabled = false;
     }, 400);
 }
@@ -1247,7 +1187,7 @@ function speakInterviewerText(text, onEnd) {
 
 async function initializeSystem() {
     try {
-        aiText.textContent = "Booting tracking telemetry matrices...";
+        aiText.textContent = "Starting up...";
 
         // Load FER model in parallel with MediaPipe (non-blocking)
         loadFerModel();
@@ -1258,20 +1198,20 @@ async function initializeSystem() {
             outputFaceBlendshapes: true, runningMode: "VIDEO", numFaces: 1
         });
 
-        aiText.textContent = "Activating camera and microphone streams...";
+        aiText.textContent = "Turning on your camera and microphone...";
         const stream = await navigator.mediaDevices.getUserMedia({ video: { width: 480, height: 360 }, audio: true });
         videoElement.srcObject = stream;
         videoElement.muted = true; // Prevents the mic from playing out of your speakers (echo loop)
         videoElement.addEventListener('loadeddata', predictWebcamLoop);
 
-        startBtn.textContent = "Preparing first question...";
+        startBtn.textContent = "Getting ready...";
         startBtn.disabled = true;
-        askNextQuestion();
+        beginLiveInterview();
     } catch (e) {
-        aiText.textContent = "Camera telemetry unavailable. Continuing with speech and text scoring only.";
-        startBtn.textContent = "Preparing first question...";
+        aiText.textContent = "Camera is unavailable, so focus and expression scores will be skipped. Continuing with your voice only.";
+        startBtn.textContent = "Getting ready...";
         startBtn.disabled = true;
-        askNextQuestion();
+        beginLiveInterview();
     }
 }
 
@@ -1333,46 +1273,58 @@ function predictWebcamLoop() {
 
 const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
 let recognition = SpeechRecognition ? new SpeechRecognition() : null;
-if(recognition) {
-    recognition.lang = 'en-US'; recognition.interimResults = false;
-    recognition.onresult = async (event) => {
-        isRecordingAnswer = false;
-        const transcript = event.results[0][0].transcript;
-        userText.textContent = `"${transcript}"`;
-        startBtn.textContent = "Processing metrics...";
-        startBtn.disabled = true;
-        questionCount++;
-        await processAnswer(transcript);
-        // State is now clean for the next question.
+if (recognition) {
+    recognition.lang = 'en-US';
+    recognition.continuous = true;
+    recognition.interimResults = false;
+    recognition.onresult = (event) => {
+        for (let i = event.resultIndex; i < event.results.length; i++) {
+            if (event.results[i].isFinal) answerBuffer += ' ' + event.results[i][0].transcript;
+        }
+        userText.textContent = `"${answerBuffer.trim()}"`;
     };
     recognition.onerror = (event) => {
+        if (event.error === 'no-speech' || event.error === 'aborted') return;
         console.error("Speech recognition error:", event.error);
         isRecordingAnswer = false;
-        startBtn.textContent = "Retry Response";
+        userStopped = false;
+        startBtn.textContent = "Try again";
         startBtn.disabled = false;
+        live.phase = 'retry-listen';
     };
     recognition.onend = () => {
-        // This is a fallback for when recognition ends without a result (e.g., silence).
-        if (isRecordingAnswer) { // Check if we are in a recording state that hasn't been processed
+        if (userStopped) {
+            userStopped = false;
             isRecordingAnswer = false;
-            startBtn.textContent = "Retry Response";
-            startBtn.disabled = false;
+            finishTurn();
+            return;
+        }
+        if (isRecordingAnswer) {
+            try { recognition.start(); } catch (e) {}
         }
     };
 }
 
 startBtn.addEventListener('click', () => {
-    if(!recognition) { alert("Speech recognition not supported in this browser."); return; }
+    if (!recognition) { alert("Speech recognition is not supported in this browser. Please use Chrome or Edge."); return; }
     if (isRecordingAnswer) {
-        recognition.stop();
-        startBtn.textContent = "Stopping...";
+        userStopped = true;
+        startBtn.textContent = "Thinking...";
         startBtn.disabled = true;
-    } else if (!currentQuestion) {
-        startBtn.textContent = "Initializing...";
+        recognition.stop();
+        return;
+    }
+    if (!live) return;
+    if (live.phase === 'idle') {
+        startBtn.textContent = "Getting ready...";
         startBtn.disabled = true;
         initializeSystem();
-    } else {
+    } else if (live.phase === 'retry-listen') {
+        live.phase = live.problem ? 'problem' : 'intro';
         startRecording();
+    } else if (live.phase === 'retry-llm') {
+        live.phase = 'problem';
+        interviewerTurn();
     }
 });
 
@@ -1392,52 +1344,231 @@ window.submitSelfReport = function(value) {
     }
 };
 
-async function processAnswer(userInput) {
-    const answerEndedAt = performance.now();
-    const delivery = buildDeliveryMetrics(userInput, answerEndedAt);
+function currentScratch() {
+    return document.getElementById('liveCode').value.trim();
+}
 
-    // Compute tensionProxy from frames collected during this answer
-    const tensionProxy = computeTensionProxy(ferFrames);
-
-    const presence = {
-        focusPct: focusSamples ? (attentiveSamples / focusSamples) * 100 : null,
-        tensionProxy,   // null if no FER model or too few frames
-        voiceSteadiness: null
-    };
-    let llm;
+async function callChat(system, messages, maxTokens = 400) {
+    const { data: { session } } = await supabase.auth.getSession();
+    if (!session?.access_token) throw new Error("Please sign in again.");
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 30000);
     try {
-        llm = await gradeAnswerWithGemini(userInput, currentQuestion);
-    } catch (error) {
-        if (isLimitOrQuotaMessage(error.message)) {
-            llm = getInterviewRubricFallback(userInput);
-        } else {
-            aiText.textContent = `Google API Error: ${error.message}`;
-            startBtn.textContent = "Retry"; startBtn.disabled = false;
-            return;
-        }
+        const response = await fetch(PROXY_URL, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${supabaseKey}`, 'apikey': supabaseKey },
+            signal: controller.signal,
+            body: JSON.stringify({
+                action: 'chat',
+                userToken: session.access_token,
+                payload: { system, messages, maxTokens, geminiModel: typeof activeResolvedModel !== 'undefined' ? activeResolvedModel : null }
+            })
+        });
+        const result = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(result.error || `HTTP ${response.status}`);
+        return result.text;
+    } catch (err) {
+        throw new Error(err.name === 'AbortError' ? "The interviewer took too long to respond." : err.message);
+    } finally {
+        clearTimeout(timeoutId);
     }
+}
 
-    // Collect self-report confidence before storing and continuing
-    const selfReport = await promptSelfReport();
+async function beginLiveInterview() {
+    live.phase = 'intro';
+    interviewerSays("Hi, thanks for joining. Before we get to the problem, tell me a little about yourself and one project you are proud of.");
+}
 
-    interviewSession.answers.push({
-        id: currentQuestion.id,
-        topic: currentQuestion.topic,
-        prompt: currentQuestion.prompt,
-        transcript: userInput,
-        selfReport,   // 1–5 or null
-        llm,
-        delivery,
-        presence
-    });
-    interviewSession.latestScore = scoreSession(interviewSession.answers, interviewSession.role);
+async function finishTurn() {
+    const text = answerBuffer.trim();
+    startBtn.disabled = true;
+    startBtn.textContent = "Thinking...";
 
-    if (questionCount >= QUESTIONS_PER_ROUND) {
-        renderInterviewReport();
+    if (!text) {
+        interviewerSays("Sorry, I did not catch that. Could you say it again?", false);
         return;
     }
 
-    askNextQuestion();
+    const endedAt = performance.now();
+    live.turns.push({
+        delivery: buildDeliveryMetrics(text, endedAt),
+        focusSamples,
+        attentiveSamples,
+        frames: [...ferFrames],
+        text
+    });
+    const code = currentScratch();
+    live.history.push({ role: 'candidate', text, code: code && code !== live.lastCodeSent ? code : '' });
+    if (code) live.lastCodeSent = code;
+    live.turnCount++;
+
+    if (live.phase === 'intro') {
+        await presentProblem();
+        return;
+    }
+    await interviewerTurn();
+}
+
+async function presentProblem() {
+    const weak = intelligenceProfile?.weak_topics?.[0]?.topic;
+    const topic = weak && PROBLEM_TOPICS.includes(weak) && Math.random() < 0.5
+        ? weak
+        : PROBLEM_TOPICS[Math.floor(Math.random() * PROBLEM_TOPICS.length)];
+
+    let problem = null;
+    try {
+        const seeded = await fetchSeededQuestion(topic);
+        if (seeded) problem = { title: seeded.title, topic: seeded.topic, prompt: seeded.prompt };
+    } catch (e) {
+        console.warn("Could not load a problem from the question bank:", e.message);
+    }
+    if (!problem) {
+        const bank = QUESTION_BANK.TECHNICAL;
+        const q = bank[Math.floor(Math.random() * bank.length)];
+        problem = { title: "Discussion question", topic: q.topic, prompt: q.prompt };
+    }
+    live.problem = problem;
+    live.phase = 'problem';
+
+    document.getElementById('liveProblemTitle').textContent = problem.title;
+    document.getElementById('liveProblemText').textContent = problem.prompt;
+    document.getElementById('liveProblem').hidden = false;
+    document.getElementById('liveScratch').hidden = false;
+
+    interviewerSays(`Thanks. The problem is on your screen: ${problem.title}. Read it through, ask me anything that is unclear, and then talk me through how you would approach it before you write any code.`);
+}
+
+function interviewerSystemPrompt() {
+    const p = live.problem;
+    return `You are a senior software engineer running a live technical interview over voice. The candidate has already told you about themselves.
+The problem on their screen: "${p.title}".
+${p.prompt}
+
+How you behave:
+- Speak like a real interviewer in 1 to 3 short sentences. No lists, no markdown, no emojis, and never read code aloud.
+- React to what the candidate just said, then push their thinking: ask why, ask about edge cases, ask about time and space complexity, ask for an alternative approach, or give a concrete input that might break their idea.
+- Never reveal the solution. If they are stuck, nudge with a question first, and give a bigger hint only if they are still stuck after that.
+- If their idea is wrong, do not say so outright. Ask a question with a concrete counterexample so they find the flaw themselves.
+- When they have a sound approach, ask for the complexity, then ask them to write the code in the scratchpad, then review it by asking about specific lines or inputs, then ask one follow-up variation.
+- If they ask a clarifying question about the problem, answer it directly and briefly.
+- This is turn ${live.turnCount} of at most ${MAX_TURNS}. When the discussion has covered approach, complexity and code, or the turn limit is reached, thank them and close the interview.
+- End every reply with a last line that is exactly [[CONTINUE]] or [[END]] and nothing after it.`;
+}
+
+async function interviewerTurn() {
+    startBtn.textContent = "Thinking...";
+    startBtn.disabled = true;
+    const messages = [{ role: 'user', content: '(The interview begins.)' }];
+    for (const h of live.history) {
+        if (h.role === 'interviewer') {
+            messages.push({ role: 'assistant', content: h.text });
+        } else {
+            const body = h.code ? `${h.text}\n\n[Candidate's scratchpad]\n${h.code}` : h.text;
+            messages.push({ role: 'user', content: body });
+        }
+    }
+
+    let reply;
+    try {
+        reply = await callChat(interviewerSystemPrompt(), messages, 220);
+    } catch (err) {
+        aiText.textContent = `I lost the connection: ${err.message}`;
+        startBtn.textContent = "Try again";
+        startBtn.disabled = false;
+        live.phase = 'retry-llm';
+        return;
+    }
+
+    const ended = /\[\[END\]\]\s*$/.test(reply) || live.turnCount >= MAX_TURNS;
+    const say = reply.replace(/\[\[(CONTINUE|END)\]\]\s*$/, '').trim() || "Let's continue. What would you do next?";
+
+    if (ended) {
+        await wrapUpInterview(say);
+        return;
+    }
+    interviewerSays(say);
+}
+
+async function wrapUpInterview(closing) {
+    live.phase = 'grading';
+    live.history.push({ role: 'interviewer', text: closing });
+    aiText.textContent = closing;
+    window.speechSynthesis.cancel();
+    const utterance = new SpeechSynthesisUtterance(closing);
+    window.speechSynthesis.speak(utterance);
+    startBtn.textContent = "Scoring your interview...";
+    startBtn.disabled = true;
+
+    const llm = await gradeLiveInterview();
+    window.speechSynthesis.cancel();
+    const selfReport = await promptSelfReport();
+
+    const turns = live.turns;
+    const totalWords = turns.reduce((n, t) => n + t.delivery.words, 0);
+    const weighted = (key) => totalWords ? turns.reduce((n, t) => n + (t.delivery[key] ?? 0) * t.delivery.words, 0) / totalWords : 0;
+    const latencies = turns.map(t => t.delivery.latencySec).filter(v => v != null);
+    const samples = turns.reduce((n, t) => n + t.focusSamples, 0);
+    const attentive = turns.reduce((n, t) => n + t.attentiveSamples, 0);
+    const allFrames = turns.flatMap(t => t.frames);
+
+    interviewSession.answers.push({
+        id: `live-${Date.now()}`,
+        topic: live.problem.topic,
+        prompt: live.problem.title,
+        transcript: turns.map(t => t.text).join(' '),
+        selfReport,
+        llm,
+        delivery: {
+            words: turns.length ? totalWords / turns.length : 0,
+            wpm: weighted('wpm'),
+            fillerRate: weighted('fillerRate'),
+            latencySec: latencies.length ? latencies.reduce((a, b) => a + b, 0) / latencies.length : null
+        },
+        presence: {
+            focusPct: samples ? (attentive / samples) * 100 : null,
+            tensionProxy: computeTensionProxy(allFrames),
+            voiceSteadiness: null
+        }
+    });
+    interviewSession.latestScore = scoreSession(interviewSession.answers, interviewSession.role);
+    renderInterviewReport();
+}
+
+async function gradeLiveInterview() {
+    const transcript = live.history.map(h => {
+        if (h.role === 'interviewer') return `Interviewer: ${h.text}`;
+        return `Candidate: ${h.text}${h.code ? `\n[Scratchpad]\n${h.code}` : ''}`;
+    }).join('\n');
+
+    const system = `You are a strict, fair technical interview evaluator. You are given the transcript of a voice interview where the candidate solved "${live.problem.title}" (${live.problem.topic}).
+Score from 0 to 100:
+- correctness: did they reach a valid, working approach and correct code or logic? No working approach means 40 or below. A correct optimal solution reached without hints means 85 or above.
+- depth: did they analyse time and space complexity, edge cases and tradeoffs, and handle follow-ups? Needing many hints lowers this.
+- structure: did they explain their thinking in a clear order and communicate it well?
+Do not inflate scores. Return only valid JSON, no markdown:
+{"correctness": number, "depth": number, "structure": number, "summary": "two sentences on how the interview went", "strengths": ["short point", "short point"], "improvements": ["short concrete point", "short concrete point"]}`;
+
+    try {
+        const raw = await callChat(system, [{ role: 'user', content: transcript }], 700);
+        const parsed = JSON.parse(raw.match(/\{[\s\S]*\}/)[0]);
+        const list = (v) => (Array.isArray(v) ? v.map(String).slice(0, 3) : []);
+        return {
+            correctness: clampScore(Number(parsed.correctness)),
+            depth: clampScore(Number(parsed.depth)),
+            structure: clampScore(Number(parsed.structure)),
+            summary: String(parsed.summary || ''),
+            strengths: list(parsed.strengths),
+            improvements: list(parsed.improvements)
+        };
+    } catch (err) {
+        console.warn("Interview grading failed, using fallback:", err.message);
+        return {
+            ...getInterviewRubricFallback(live.turns.map(t => t.text).join(' ')),
+            summary: "The AI grader was unavailable, so these scores are a rough estimate from your answers only.",
+            strengths: [],
+            improvements: []
+        };
+    }
 }
 
 function buildDeliveryMetrics(userInput, answerEndedAt) {
@@ -1606,7 +1737,7 @@ let radarChartInstance = null;
 
 async function renderInterviewReport(isHistorical = false) {
     const result = interviewSession.latestScore || scoreSession(interviewSession.answers, interviewSession.role);
-    if (!isHistorical) startBtn.style.display = "none";
+    if (!isHistorical) { startBtn.style.display = "none"; if (live) live.phase = 'done'; }
 
     // Populate the report view
     document.getElementById('reportRoleLabel').textContent =
@@ -1617,9 +1748,17 @@ async function renderInterviewReport(isHistorical = false) {
         formatScore(result.overall);
 
     // Weakest topic note
-    const weakestTopic = result.weakestTopic || "N/A";
+    const first = interviewSession.answers[0];
     document.getElementById('reportWeakNote').textContent =
-        `Focus area: ${weakestTopic} scored lowest. Adaptive questions were weighted toward it.`;
+        first ? `Problem: ${first.prompt} (${first.topic})` : '';
+    const fb = first?.llm;
+    const fbBox = document.getElementById('reportFeedback');
+    if (fbBox) {
+        const items = (arr) => (arr || []).map(x => `<li>${escapeHtml(x)}</li>`).join('');
+        fbBox.innerHTML = fb?.summary
+            ? `<p>${escapeHtml(fb.summary)}</p>${fb.strengths?.length ? `<h4>What went well</h4><ul>${items(fb.strengths)}</ul>` : ''}${fb.improvements?.length ? `<h4>What to work on</h4><ul>${items(fb.improvements)}</ul>` : ''}`
+            : '';
+    }
 
     // Composite pills
     const pillLabels = { correctness: 'Correctness', communication: 'Communication', composure: 'Composure (proxy)' };

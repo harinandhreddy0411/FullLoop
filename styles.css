@@ -407,3 +407,27 @@ p { margin: 0; color: var(--ink-soft); }
 
 .muted-note{color:var(--text-soft);font-size:.85rem}
 .save-note{margin-top:.6rem;padding:.6rem .8rem;border-radius:10px;background:#FFF4D6;color:#7A5A00;font-size:.88rem;font-weight:700}
+
+[hidden] { display: none !important; }
+a.resource-card { text-decoration: none; color: inherit; }
+.lesson-ask { display: flex; gap: 10px; margin: 0 0 12px; }
+.lesson-ask input { flex: 1; min-width: 0; font: inherit; padding: 14px 16px; border: 1.5px solid var(--line, #DDE3EE); border-radius: 14px; background: #fff; color: var(--ink); }
+.lesson-ask input:focus { outline: 3px solid rgba(62,107,242,0.25); border-color: #3E6BF2; }
+.chip-row { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 18px; }
+.chip { font: inherit; font-weight: 700; font-size: 0.85rem; padding: 8px 14px; border-radius: 999px; border: 1.5px solid #DDE3EE; background: #fff; color: var(--ink); cursor: pointer; }
+.chip:hover { background: #F1F5FF; border-color: #3E6BF2; }
+.setup-grid.single { grid-template-columns: minmax(0, 640px); justify-content: center; }
+.track-card.static { cursor: default; text-align: left; display: flex; flex-direction: column; gap: 0.8rem; align-items: flex-start; }
+.setup-note { font-size: 0.88rem; color: var(--text-soft); }
+.problem-text { white-space: pre-wrap; line-height: 1.55; max-height: 280px; overflow: auto; font-size: 0.95rem; }
+.scratchpad { width: 100%; box-sizing: border-box; font-family: ui-monospace, Consolas, monospace; font-size: 0.9rem; line-height: 1.5; padding: 12px; border: 1.5px solid #DDE3EE; border-radius: 12px; background: #FAFBFE; color: var(--ink); resize: vertical; }
+.scratchpad:focus { outline: 3px solid rgba(62,107,242,0.25); border-color: #3E6BF2; }
+.report-feedback { margin-top: 0.8rem; font-size: 0.95rem; line-height: 1.55; }
+.report-feedback h4 { margin: 0.8rem 0 0.2rem; }
+.report-feedback ul { margin: 0; padding-left: 1.2rem; }
+.lesson-loading { text-align: center; padding: 3rem 1rem; }
+.lesson-title { margin-top: 0; }
+.lesson-error { color: var(--danger); }
+.modal-body-content pre { background: #F3F5FA; padding: 14px; border-radius: 12px; overflow: auto; font-size: 0.88rem; }
+.modal-body-content code { font-family: ui-monospace, Consolas, monospace; }
+@media (max-width: 640px) { .lesson-ask { flex-direction: column; } }

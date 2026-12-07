@@ -1,5 +1,4 @@
 // @ts-nocheck
-// (ts-nocheck silences VS Code Node.js workspace errors for valid Deno imports)
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
@@ -9,103 +8,176 @@ const CORS = {
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
 
-serve(async (req) => {
-  // Handle CORS preflight
-  if (req.method === "OPTIONS") {
-    return new Response("ok", { headers: CORS });
+const json = (body, status = 200) =>
+  new Response(JSON.stringify(body), { status, headers: { ...CORS, "Content-Type": "application/json" } });
+
+const GROQ_MODEL = Deno.env.get("GROQ_MODEL") || "llama-3.3-70b-versatile";
+const GEMINI_DEFAULT_MODEL = Deno.env.get("GEMINI_CHAT_MODEL") || "models/gemini-2.5-flash";
+const LESSONS_PER_DAY = 8;
+
+async function llm(system, messages, maxTokens, geminiModel) {
+  const groqKey = Deno.env.get("GROQ_API_KEY");
+  let groqStatus = null;
+
+  if (groqKey) {
+    const res = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${groqKey}` },
+      body: JSON.stringify({
+        model: GROQ_MODEL,
+        temperature: 0.6,
+        max_tokens: maxTokens,
+        messages: [{ role: "system", content: system }, ...messages],
+      }),
+    });
+    if (res.ok) {
+      const data = await res.json();
+      const text = data.choices?.[0]?.message?.content;
+      if (text) return { text, provider: "groq" };
+    }
+    groqStatus = res.status;
   }
+
+  const geminiKey = Deno.env.get("GEMINI_API_KEY");
+  if (!geminiKey) throw Object.assign(new Error("No AI provider is configured."), { status: 503 });
+
+  const model = geminiModel || GEMINI_DEFAULT_MODEL;
+  const res = await fetch(
+    `https://generativelanguage.googleapis.com/v1beta/${model}:generateContent?key=${geminiKey}`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        systemInstruction: { parts: [{ text: system }] },
+        contents: messages.map((m) => ({
+          role: m.role === "assistant" ? "model" : "user",
+          parts: [{ text: m.content }],
+        })),
+        generationConfig: { maxOutputTokens: maxTokens, temperature: 0.6 },
+      }),
+    }
+  );
+  const data = await res.json();
+  const text = data.candidates?.[0]?.content?.parts?.map((p) => p.text).join("") || "";
+  if (!res.ok || !text) {
+    const msg = data.error?.message || `AI provider error (groq ${groqStatus ?? "off"}, gemini ${res.status})`;
+    throw Object.assign(new Error(msg), { status: res.status === 429 || groqStatus === 429 ? 429 : 502 });
+  }
+  return { text, provider: "gemini" };
+}
+
+async function authUser(admin, userToken) {
+  if (!userToken) return null;
+  const { data: { user }, error } = await admin.auth.getUser(userToken);
+  return error || !user ? null : user;
+}
+
+const LESSON_SYSTEM = `You write study lessons for software engineering interview preparation.
+Only cover computer science, software engineering, system design, coding interview technique, or behavioral interview preparation. If the request is about anything else, reply with exactly OFFTOPIC and nothing more.
+Write in Markdown. Structure: a short intuition first, then the core idea step by step, then a worked example, then complexity or tradeoffs where relevant, then common interview mistakes, then 3 practice prompts. For algorithms include clean Python code in fenced blocks. Be accurate and concrete. Do not mention that you are an AI.`;
+
+serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
 
   try {
     const { action, payload, userToken } = await req.json();
 
-    // ── 1. GEMINI PROXY ──────────────────────────────────────────────────────
     if (action === "gemini") {
-      const GEMINI_KEY = Deno.env.get("GEMINI_API_KEY");
-      if (!GEMINI_KEY) throw new Error("GEMINI_API_KEY not set in Edge Function secrets.");
-
+      const key = Deno.env.get("GEMINI_API_KEY");
+      if (!key) throw new Error("GEMINI_API_KEY not set in Edge Function secrets.");
       const { model, prompt } = payload;
-      const geminiRes = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/${model}:generateContent?key=${GEMINI_KEY}`,
+      const res = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/${model}:generateContent?key=${key}`,
         {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] }),
         }
       );
-
-      const geminiData = await geminiRes.json();
-
-      // Forward status + body as-is so client fallback logic still works
-      return new Response(JSON.stringify(geminiData), {
-        status: geminiRes.status,
-        headers: { ...CORS, "Content-Type": "application/json" },
-      });
+      return json(await res.json(), res.status);
     }
 
-    // ── 1.5 DISCOVER MODELS ──────────────────────────────────────────────────
     if (action === "discover_models") {
-      const GEMINI_KEY = Deno.env.get("GEMINI_API_KEY");
-      if (!GEMINI_KEY) throw new Error("GEMINI_API_KEY not set in Edge Function secrets.");
-
-      const listRes = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models?key=${GEMINI_KEY}`,
-        { method: "GET" }
-      );
-
-      const listData = await listRes.json();
-      return new Response(JSON.stringify(listData), {
-        status: listRes.status,
-        headers: { ...CORS, "Content-Type": "application/json" },
-      });
+      const key = Deno.env.get("GEMINI_API_KEY");
+      if (!key) throw new Error("GEMINI_API_KEY not set in Edge Function secrets.");
+      const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${key}`);
+      return json(await res.json(), res.status);
     }
 
-    // ── 2. SAVE SESSION ───────────────────────────────────────────────────────
+    const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+
     if (action === "save_session") {
-      // Verify the user JWT so we know who this belongs to
-      const supabase = createClient(
-        Deno.env.get("SUPABASE_URL")!,
-        Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!
-      );
-
-      // Decode user from their access token
-      const { data: { user }, error: authError } = await supabase.auth.getUser(userToken);
-      if (authError || !user) {
-        return new Response(JSON.stringify({ error: "Unauthorized" }), {
-          status: 401,
-          headers: { ...CORS, "Content-Type": "application/json" },
-        });
-      }
-
+      const user = await authUser(admin, userToken);
+      if (!user) return json({ error: "Unauthorized" }, 401);
       const { role, overall, composites, topic_scores, answers, activity_type } = payload;
-
-      const { error: dbError } = await supabase.from("sessions").insert({
+      const { error } = await admin.from("sessions").insert({
         user_id: user.id,
         role,
         overall_score: overall,
         composites,
         topic_scores,
-        answers, // full array with transcripts + self-reports
-        activity_type: activity_type || 'interview',
+        answers,
+        activity_type: activity_type || "interview",
         created_at: new Date().toISOString(),
       });
-
-      if (dbError) throw dbError;
-
-      return new Response(JSON.stringify({ ok: true }), {
-        headers: { ...CORS, "Content-Type": "application/json" },
-      });
+      if (error) throw error;
+      return json({ ok: true });
     }
 
-    return new Response(JSON.stringify({ error: "Unknown action" }), {
-      status: 400,
-      headers: { ...CORS, "Content-Type": "application/json" },
-    });
+    if (action === "chat") {
+      const user = await authUser(admin, userToken);
+      if (!user) return json({ error: "Unauthorized" }, 401);
+      const system = String(payload?.system || "").slice(0, 8000);
+      const messages = (Array.isArray(payload?.messages) ? payload.messages : [])
+        .slice(-40)
+        .map((m) => ({
+          role: m.role === "assistant" ? "assistant" : "user",
+          content: String(m.content || "").slice(0, 6000),
+        }));
+      if (!system || messages.length === 0) return json({ error: "Bad request" }, 400);
+      const maxTokens = Math.min(Number(payload?.maxTokens) || 400, 1200);
+      try {
+        return json(await llm(system, messages, maxTokens, payload?.geminiModel));
+      } catch (e) {
+        return json({ error: e.message }, e.status || 502);
+      }
+    }
 
+    if (action === "lesson") {
+      const user = await authUser(admin, userToken);
+      if (!user) return json({ error: "Unauthorized" }, 401);
+      const topic = String(payload?.topic || "").trim().slice(0, 120);
+      if (topic.length < 3) return json({ error: "Type a topic first." }, 400);
+      const key = topic.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+
+      const { data: hit } = await admin.from("lessons").select("title, body").eq("key", key).maybeSingle();
+      if (hit) return json({ title: hit.title, body: hit.body, cached: true });
+
+      const since = new Date(Date.now() - 24 * 3600 * 1000).toISOString();
+      const { count } = await admin
+        .from("lessons")
+        .select("key", { count: "exact", head: true })
+        .eq("created_by", user.id)
+        .gte("created_at", since);
+      if ((count || 0) >= LESSONS_PER_DAY) {
+        return json({ error: `You have used your ${LESSONS_PER_DAY} new lessons for today. Lessons other people have already generated still open instantly.` }, 429);
+      }
+
+      let out;
+      try {
+        out = await llm(LESSON_SYSTEM, [{ role: "user", content: `Write a lesson on: ${topic}` }], 2500, payload?.geminiModel);
+      } catch (e) {
+        return json({ error: e.message }, e.status || 502);
+      }
+      const body = out.text.trim();
+      if (body.startsWith("OFFTOPIC")) return json({ error: "That topic is outside interview preparation. Try a data structure, algorithm, system design or behavioral topic." }, 400);
+
+      await admin.from("lessons").insert({ key, title: topic, body, created_by: user.id });
+      return json({ title: topic, body, cached: false });
+    }
+
+    return json({ error: "Unknown action" }, 400);
   } catch (err) {
-    const errorMessage = err instanceof Error ? err.message : String(err);
-    return new Response(JSON.stringify({ error: errorMessage }), {
-      status: 500,
-      headers: { ...CORS, "Content-Type": "application/json" },
-    });
+    return json({ error: err instanceof Error ? err.message : String(err) }, 500);
   }
 });
