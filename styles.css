@@ -149,7 +149,7 @@ p { margin: 0; color: var(--ink-soft); }
     font-weight: 600; color: var(--ink); font-size: 0.97rem;
 }
 
-.stats-row { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-top: 1.8rem; }
+.stats-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 12px; margin-top: 1.8rem; }
 .stat-card { background: var(--tone-bg); border-radius: var(--radius-sm); padding: 16px; display: flex; flex-direction: column; justify-content: space-between; gap: 0.3rem; }
 .stat-card span { font-weight: 800; font-size: 0.85rem; color: var(--tone-ink); order: 1; }
 .stat-card strong { font-size: 2.2rem; font-weight: 900; line-height: 1; color: var(--ink); order: 2; margin-top: 0.4rem; }

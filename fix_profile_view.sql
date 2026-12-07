@@ -73,6 +73,20 @@ session_trends as (
     where activity_type = 'interview'
     group by user_id
 ),
+oa_trends as (
+    select
+        user_id,
+        jsonb_agg(
+            jsonb_build_object(
+                'id', id,
+                'date', created_at,
+                'overall', overall_score
+            ) order by created_at asc
+        ) as oa_trend
+    from base
+    where activity_type = 'oa'
+    group by user_id
+),
 conf_points as (
     select
         user_id,
@@ -106,6 +120,7 @@ select
     rt.strong_topics,
     rt.weak_topics,
     st.history_trend,
+    ot.oa_trend,
     case
         when cp.prev_conf is null or cp.last_conf is null then 'Stable'
         when cp.last_conf > cp.prev_conf then 'Increasing'
@@ -117,6 +132,7 @@ left join interview_stats i on i.user_id = u.user_id
 left join oa_stats o on o.user_id = u.user_id
 left join ranked_topics rt on rt.user_id = u.user_id
 left join session_trends st on st.user_id = u.user_id
+left join oa_trends ot on ot.user_id = u.user_id
 left join conf_points cp on cp.user_id = u.user_id;
 
 grant select on public.student_intelligence_profile to authenticated;

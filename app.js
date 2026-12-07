@@ -397,7 +397,7 @@ function setStat(id, value, digits = 0) {
 }
 
 function resetDashboardUI() {
-    ['dashReadiness', 'dashTech', 'dashComm', 'dashConf'].forEach(id => setStat(id, null));
+    ['dashReadiness', 'dashOA', 'dashTech', 'dashComm', 'dashConf'].forEach(id => setStat(id, null));
     document.getElementById('dashStrongTopics').innerHTML = '<span class="muted-note">Finish a session to see this</span>';
     document.getElementById('dashWeakTopics').innerHTML = '<span class="muted-note">Finish a session to see this</span>';
     document.getElementById('coachingList').innerHTML = '<li>Complete your first interview or coding test and your coaching tips will show up here.</li>';
@@ -415,6 +415,7 @@ async function refreshDashboardProfile() {
     const avgConf = toNum(p.avg_confidence);
 
     setStat('dashReadiness', p.overall_readiness);
+    setStat('dashOA', p.avg_oa_score);
     setStat('dashTech', avgTech);
     setStat('dashComm', avgComm);
     setStat('dashConf', avgConf, 1);
@@ -445,25 +446,32 @@ async function refreshDashboardProfile() {
     if (recs.length === 0) recs.push(`Nothing flagged. Keep practicing to maintain your edge.`);
     document.getElementById('coachingList').innerHTML = recs.map(r => `<li>${r}</li>`).join('');
 
-    const trend = Array.isArray(p.history_trend) ? p.history_trend : [];
+    const interviews = (Array.isArray(p.history_trend) ? p.history_trend : []).map(t => ({ ...t, type: 'interview' }));
+    const oas = (Array.isArray(p.oa_trend) ? p.oa_trend : []).map(t => ({ ...t, type: 'oa' }));
+    const trend = [...interviews, ...oas].sort((x, y) => new Date(x.date) - new Date(y.date));
     if (growthChartInstance) { growthChartInstance.destroy(); growthChartInstance = null; }
     if (trend.length > 0) {
         const labels = trend.map((t, i) => {
             const d = new Date(t.date);
             return Number.isNaN(d.getTime()) ? `S${i + 1}` : d.toLocaleDateString([], { month: 'short', day: 'numeric' });
         });
-        const col = (key, mul = 1) => trend.map(t => { const n = toNum(t[key]); return n == null ? null : n * mul; });
+        const col = (key, type, mul = 1) => trend.map(t => {
+            if (type && t.type !== type) return null;
+            const n = toNum(t[key]);
+            return n == null ? null : n * mul;
+        });
         const ctx = document.getElementById('growthChart').getContext('2d');
         growthChartInstance = new Chart(ctx, {
             type: 'line',
             data: {
                 labels,
                 datasets: [
-                    { label: 'Overall', data: col('overall'), borderColor: '#3E6BF2', tension: 0.3, borderWidth: 3, spanGaps: true },
-                    { label: 'Technical', data: col('technical'), borderColor: '#7B67E8', tension: 0.3, borderDash: [5, 5], spanGaps: true },
-                    { label: 'Communication', data: col('communication'), borderColor: '#2DB874', tension: 0.3, borderDash: [3, 3], spanGaps: true },
-                    { label: 'Composure', data: col('composure'), borderColor: '#E7B416', tension: 0.3, borderDash: [3, 3], spanGaps: true },
-                    { label: 'Confidence (x20)', data: col('confidence', 20), borderColor: '#E8527F', tension: 0.3, borderDash: [2, 2], spanGaps: true, hidden: true }
+                    { label: 'Interview overall', data: col('overall', 'interview'), borderColor: '#3E6BF2', backgroundColor: '#3E6BF2', tension: 0.3, borderWidth: 3, spanGaps: true, pointRadius: 5 },
+                    { label: 'Coding tests', data: col('overall', 'oa'), borderColor: '#E8527F', backgroundColor: '#E8527F', tension: 0.3, borderWidth: 3, spanGaps: true, pointRadius: 5 },
+                    { label: 'Technical', data: col('technical', 'interview'), borderColor: '#7B67E8', tension: 0.3, borderDash: [5, 5], spanGaps: true, hidden: true },
+                    { label: 'Communication', data: col('communication', 'interview'), borderColor: '#2DB874', tension: 0.3, borderDash: [3, 3], spanGaps: true, hidden: true },
+                    { label: 'Composure', data: col('composure', 'interview'), borderColor: '#E7B416', tension: 0.3, borderDash: [3, 3], spanGaps: true, hidden: true },
+                    { label: 'Confidence (x20)', data: col('confidence', 'interview', 20), borderColor: '#9AA4B5', tension: 0.3, borderDash: [2, 2], spanGaps: true, hidden: true }
                 ]
             },
             options: {
@@ -496,8 +504,8 @@ function renderHistoryTable(trends) {
     
     const recent = [...trends].reverse().slice(0, 10);
     tbody.innerHTML = recent.map(t => `
-        <tr onclick="loadHistoricalSession('${t.id}')">
-            <td class="date-cell">${new Date(t.date).toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' })}</td>
+        <tr ${t.type === 'oa' ? '' : `onclick="loadHistoricalSession('${escapeHtml(t.id)}')"`}>
+            <td class="date-cell">${new Date(t.date).toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' })}${t.type === 'oa' ? ' · Coding test' : ''}</td>
             <td class="score-cell" style="color: var(--primary);">${formatScore(t.overall)}</td>
             <td class="score-cell">${formatScore(t.technical)}</td>
             <td class="score-cell">${formatScore(t.communication)}</td>
@@ -1543,6 +1551,8 @@ window.fetchIntelligenceProfile = async function() {
         strong_topics: data.strong_topics || [],
         weak_topics: data.weak_topics || [],
         history_trend: data.history_trend || [],
+        oa_trend: data.oa_trend || [],
+        avg_oa_score: data.avg_oa_score,
         confidence_trend: data.confidence_trend
     };
 };
