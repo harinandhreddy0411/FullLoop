@@ -383,68 +383,87 @@ window.handleLogout = async function() {
 // ==========================================
 let growthChartInstance = null;
 
+const toNum = (v) => {
+    if (v == null || v === "") return null;
+    const n = Number(v);
+    return Number.isFinite(n) ? n : null;
+};
+
+function setStat(id, value, digits = 0) {
+    const el = document.getElementById(id);
+    if (!el) return;
+    const n = toNum(value);
+    el.textContent = n == null ? "—" : (digits ? n.toFixed(digits) : String(Math.round(n)));
+}
+
+function resetDashboardUI() {
+    ['dashReadiness', 'dashTech', 'dashComm', 'dashConf'].forEach(id => setStat(id, null));
+    document.getElementById('dashStrongTopics').innerHTML = '<span class="muted-note">Finish a session to see this</span>';
+    document.getElementById('dashWeakTopics').innerHTML = '<span class="muted-note">Finish a session to see this</span>';
+    document.getElementById('coachingList').innerHTML = '<li>Complete your first interview or coding test and your coaching tips will show up here.</li>';
+    if (growthChartInstance) { growthChartInstance.destroy(); growthChartInstance = null; }
+    renderHistoryTable([]);
+}
+
 async function refreshDashboardProfile() {
     intelligenceProfile = await fetchIntelligenceProfile();
-    if (!intelligenceProfile) return;
+    if (!intelligenceProfile) { resetDashboardUI(); return; }
 
-    // Populate Metric Cards
-    document.getElementById('dashReadiness').textContent = formatScore(intelligenceProfile.overall_readiness);
-    document.getElementById('dashTech').textContent = formatScore(intelligenceProfile.avg_technical);
-    document.getElementById('dashComm').textContent = formatScore(intelligenceProfile.avg_communication);
-    document.getElementById('dashConf').textContent = intelligenceProfile.avg_confidence ? intelligenceProfile.avg_confidence.toFixed(1) : "—";
+    const p = intelligenceProfile;
+    const avgTech = toNum(p.avg_technical);
+    const avgComm = toNum(p.avg_communication);
+    const avgConf = toNum(p.avg_confidence);
 
-    // Populate Topic Maps
+    setStat('dashReadiness', p.overall_readiness);
+    setStat('dashTech', avgTech);
+    setStat('dashComm', avgComm);
+    setStat('dashConf', avgConf, 1);
+
+    const pill = (t, cls) => `<span class="topic-pill ${cls}">${escapeHtml(t.topic)}</span>`;
+    const emptyNote = '<span class="muted-note">Not enough data yet</span>';
     const strongBox = document.getElementById('dashStrongTopics');
     const weakBox = document.getElementById('dashWeakTopics');
-    strongBox.innerHTML = intelligenceProfile.strong_topics?.length ? 
-        intelligenceProfile.strong_topics.map(t => `<span class="topic-pill strong">${escapeHtml(t.topic)}</span>`).join('') : '<span>N/A</span>';
-    weakBox.innerHTML = intelligenceProfile.weak_topics?.length ? 
-        intelligenceProfile.weak_topics.map(t => `<span class="topic-pill weak">${escapeHtml(t.topic)}</span>`).join('') : '<span>N/A</span>';
+    strongBox.innerHTML = p.strong_topics.length ? p.strong_topics.map(t => pill(t, 'strong')).join('') : emptyNote;
+    weakBox.innerHTML = p.weak_topics.length ? p.weak_topics.map(t => pill(t, 'weak')).join('') : emptyNote;
 
-    // Feature 3: Personalized Coaching Engine (Deterministic)
     const recs = [];
-    if (intelligenceProfile.weak_topics?.length > 0) {
-        recs.push(`<strong>Priority 1:</strong> Drill down on ${escapeHtml(intelligenceProfile.weak_topics[0].topic)}. Generate a study module below.`);
+    if (p.weak_topics.length > 0) {
+        recs.push(`<strong>Priority 1:</strong> Drill down on ${escapeHtml(p.weak_topics[0].topic)}. Generate a study module below.`);
     }
-    if (intelligenceProfile.avg_technical != null && intelligenceProfile.avg_technical < 70) {
+    if (avgTech != null && avgTech < 70) {
         recs.push(`<strong>Action:</strong> Your technical average is low. Practice OAs to improve algorithm time/space recognition.`);
     }
-    if (intelligenceProfile.avg_communication != null && intelligenceProfile.avg_communication < 70) {
+    if (avgComm != null && avgComm < 70) {
         recs.push(`<strong>Action:</strong> Communication metrics flagged. Structure future responses using the STAR method.`);
     }
-    if (intelligenceProfile.avg_confidence != null && intelligenceProfile.avg_confidence < 3.5) {
-        recs.push(`<strong>Insight:</strong> Your self-reported confidence is low. Remember it's normal to struggle—keep practicing.`);
+    if (avgConf != null && avgConf < 3.5) {
+        recs.push(`<strong>Insight:</strong> Your self-reported confidence is low. Remember it's normal to struggle. Keep practicing.`);
     }
-    if (intelligenceProfile.confidence_trend && intelligenceProfile.session_count > 1) {
-        recs.push(`<strong>Trend Analysis:</strong> Your confidence trajectory is currently <strong>${intelligenceProfile.confidence_trend}</strong> across recent mock interviews.`);
+    if (p.confidence_trend && p.confidence_trend !== 'Stable' && p.session_count > 1) {
+        recs.push(`<strong>Trend:</strong> Your confidence is <strong>${escapeHtml(p.confidence_trend.toLowerCase())}</strong> across recent mock interviews.`);
     }
-
-    if (recs.length === 0) recs.push(`All systems operational. Keep practicing to maintain your edge.`);
-    
+    if (recs.length === 0) recs.push(`Nothing flagged. Keep practicing to maintain your edge.`);
     document.getElementById('coachingList').innerHTML = recs.map(r => `<li>${r}</li>`).join('');
 
-    // Feature 2: Growth Intelligence Trend Chart
-    if (intelligenceProfile.history_trend && intelligenceProfile.history_trend.length > 0) {
-        const labels = intelligenceProfile.history_trend.map((_, i) => `S${i+1}`);
-        const overalls = intelligenceProfile.history_trend.map(t => t.overall);
-        const techScores = intelligenceProfile.history_trend.map(t => t.technical);
-        const commScores = intelligenceProfile.history_trend.map(t => t.communication);
-        const compScores = intelligenceProfile.history_trend.map(t => t.composure);
-        const confScores = intelligenceProfile.history_trend.map(t => t.confidence);
-        
+    const trend = Array.isArray(p.history_trend) ? p.history_trend : [];
+    if (growthChartInstance) { growthChartInstance.destroy(); growthChartInstance = null; }
+    if (trend.length > 0) {
+        const labels = trend.map((t, i) => {
+            const d = new Date(t.date);
+            return Number.isNaN(d.getTime()) ? `S${i + 1}` : d.toLocaleDateString([], { month: 'short', day: 'numeric' });
+        });
+        const col = (key, mul = 1) => trend.map(t => { const n = toNum(t[key]); return n == null ? null : n * mul; });
         const ctx = document.getElementById('growthChart').getContext('2d');
-        if (growthChartInstance) growthChartInstance.destroy();
-        
         growthChartInstance = new Chart(ctx, {
             type: 'line',
             data: {
                 labels,
                 datasets: [
-                    { label: 'Overall Readiness', data: overalls, borderColor: '#3E6BF2', tension: 0.3, borderWidth: 3 },
-                    { label: 'Technical', data: techScores, borderColor: '#7B67E8', tension: 0.3, borderDash: [5, 5] },
-                    { label: 'Communication', data: commScores, borderColor: '#2DB874', tension: 0.3, borderDash: [3, 3] },
-                    { label: 'Composure', data: compScores, borderColor: '#E7B416', tension: 0.3, borderDash: [3, 3] },
-                    { label: 'Confidence (x20)', data: confScores.map(c => c * 20), borderColor: '#E8527F', tension: 0.3, borderDash: [2, 2], hidden: true }
+                    { label: 'Overall', data: col('overall'), borderColor: '#3E6BF2', tension: 0.3, borderWidth: 3, spanGaps: true },
+                    { label: 'Technical', data: col('technical'), borderColor: '#7B67E8', tension: 0.3, borderDash: [5, 5], spanGaps: true },
+                    { label: 'Communication', data: col('communication'), borderColor: '#2DB874', tension: 0.3, borderDash: [3, 3], spanGaps: true },
+                    { label: 'Composure', data: col('composure'), borderColor: '#E7B416', tension: 0.3, borderDash: [3, 3], spanGaps: true },
+                    { label: 'Confidence (x20)', data: col('confidence', 20), borderColor: '#E8527F', tension: 0.3, borderDash: [2, 2], spanGaps: true, hidden: true }
                 ]
             },
             options: {
@@ -458,7 +477,7 @@ async function refreshDashboardProfile() {
         });
     }
 
-    renderHistoryTable(intelligenceProfile.history_trend);
+    renderHistoryTable(trend);
 }
 
 function renderHistoryTable(trends) {
@@ -502,7 +521,7 @@ window.loadHistoricalSession = async function(id) {
         
         interviewSession = {
             role: data.role || 'default',
-            roleLabel: ROLE_OPTIONS[data.role]?.label || "Historical Session",
+            roleLabel: Object.values(ROLE_OPTIONS).find(r => r.scoringRole === data.role)?.label || "Past session",
             answers: data.answers || [],
             latestScore: {
                 overall: data.overall_score,
@@ -1470,7 +1489,13 @@ function clampScore(value) {
 }
 
 function formatScore(value) {
-    return value == null || Number.isNaN(value) ? "N/A" : Math.round(value);
+    const n = toNum(value);
+    return n == null ? "—" : Math.round(n);
+}
+
+function scoreWidth(value) {
+    const n = toNum(value);
+    return n == null ? 0 : Math.max(0, Math.min(100, Math.round(n)));
 }
 
 function escapeHtml(value) {
@@ -1525,7 +1550,7 @@ window.fetchIntelligenceProfile = async function() {
 async function saveSessionToSupabase(result, activityType = 'interview') {
     try {
         const { data: { session } } = await supabase.auth.getSession();
-        if (!session?.access_token) return; // not logged in, skip silently
+        if (!session?.access_token) return false;
 
         const response = await fetch(PROXY_URL, {
             method: 'POST',
@@ -1560,10 +1585,10 @@ async function saveSessionToSupabase(result, activityType = 'interview') {
             const errResult = await response.json().catch(() => ({}));
             throw new Error(errResult.error || `HTTP ${response.status} ${response.statusText}`);
         }
-        console.log("Session saved to Supabase.");
+        return true;
     } catch (err) {
-        // Non-critical — don't block the report if saving fails
         console.warn("Could not save session to Supabase:", err.message);
+        return false;
     }
 }
 
@@ -1643,7 +1668,7 @@ async function renderInterviewReport(isHistorical = false) {
                 <div class="score-row">
                     <span>${escapeHtml(topic)}</span>
                     <strong>${formatScore(score)}</strong>
-                    <div class="score-bar"><i style="width:${formatScore(score)}%"></i></div>
+                    <div class="score-bar"><i style="width:${scoreWidth(score)}%"></i></div>
                 </div>`).join('');
 
     // Per-answer breakdown
@@ -1681,8 +1706,15 @@ async function renderInterviewReport(isHistorical = false) {
 
     navigateTo('view-report');
     userText.textContent = "Interview complete.";
-    await saveSessionToSupabase(result); 
-    await refreshDashboardProfile();     
+    if (!isHistorical) {
+        const saved = await saveSessionToSupabase(result);
+        const note = document.getElementById('reportSaveNote');
+        if (note) {
+            note.style.display = saved ? 'none' : 'block';
+            note.textContent = saved ? '' : "This session could not be saved, so it won't appear on your dashboard. Check your connection and try another session.";
+        }
+        await refreshDashboardProfile();
+    }
 }
 
 // Initialize CodeMirror IDE Experience safely

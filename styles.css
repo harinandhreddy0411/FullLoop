@@ -404,3 +404,6 @@ p { margin: 0; color: var(--ink-soft); }
 @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
 }
+
+.muted-note{color:var(--text-soft);font-size:.85rem}
+.save-note{margin-top:.6rem;padding:.6rem .8rem;border-radius:10px;background:#FFF4D6;color:#7A5A00;font-size:.88rem;font-weight:700}
