@@ -125,9 +125,75 @@ async function authUser(admin, userToken) {
   return error || !user ? null : user;
 }
 
-const LESSON_SYSTEM = `You write study lessons for software engineering interview preparation.
+const UA = { "User-Agent": "FullLoop/1.0 (interview preparation app)" };
+
+const CATALOG = [
+  { re: /dijkstra|shortest path/i, items: [["Dijkstra's algorithm on CP-Algorithms", "https://cp-algorithms.com/graph/dijkstra.html"], ["Shortest path visualizer on VisuAlgo", "https://visualgo.net/en/sssp"]] },
+  { re: /\bbfs\b|breadth.?first/i, items: [["Breadth-first search on CP-Algorithms", "https://cp-algorithms.com/graph/breadth-first-search.html"], ["Graph visualizer on VisuAlgo", "https://visualgo.net/en/graphds"]] },
+  { re: /\bdfs\b|depth.?first/i, items: [["Depth-first search on CP-Algorithms", "https://cp-algorithms.com/graph/depth-first-search.html"], ["Graph visualizer on VisuAlgo", "https://visualgo.net/en/graphds"]] },
+  { re: /graph/i, items: [["Graph visualizer on VisuAlgo", "https://visualgo.net/en/graphds"], ["Graph algorithms on CP-Algorithms", "https://cp-algorithms.com/graph/breadth-first-search.html"]] },
+  { re: /dynamic programming|\bdp\b|knapsack|memoization/i, items: [["Introduction to dynamic programming on CP-Algorithms", "https://cp-algorithms.com/dynamic_programming/intro-to-dp.html"]] },
+  { re: /segment tree/i, items: [["Segment tree on CP-Algorithms", "https://cp-algorithms.com/data_structures/segment_tree.html"], ["Segment tree visualizer on VisuAlgo", "https://visualgo.net/en/segmenttree"]] },
+  { re: /fenwick|binary indexed/i, items: [["Fenwick tree on CP-Algorithms", "https://cp-algorithms.com/data_structures/fenwick.html"]] },
+  { re: /union.?find|disjoint set|\bdsu\b/i, items: [["Disjoint set union on CP-Algorithms", "https://cp-algorithms.com/data_structures/disjoint_set_union.html"], ["Union-find visualizer on VisuAlgo", "https://visualgo.net/en/ufds"]] },
+  { re: /binary search/i, items: [["Binary search on CP-Algorithms", "https://cp-algorithms.com/num_methods/binary_search.html"]] },
+  { re: /kmp|prefix function|string match/i, items: [["Prefix function and KMP on CP-Algorithms", "https://cp-algorithms.com/string/prefix-function.html"]] },
+  { re: /hash/i, items: [["Hash table visualizer on VisuAlgo", "https://visualgo.net/en/hashtable"]] },
+  { re: /\btree\b|\bbst\b|binary tree/i, items: [["Binary search tree visualizer on VisuAlgo", "https://visualgo.net/en/bst"]] },
+  { re: /heap|priority queue/i, items: [["Heap visualizer on VisuAlgo", "https://visualgo.net/en/heap"]] },
+  { re: /sort/i, items: [["Sorting visualizer on VisuAlgo", "https://visualgo.net/en/sorting"]] },
+  { re: /linked list/i, items: [["Linked list visualizer on VisuAlgo", "https://visualgo.net/en/list"]] },
+  { re: /big.?o|complexity/i, items: [["Big-O cheat sheet", "https://www.bigocheatsheet.com/"]] },
+  { re: /system design|design a |design an |scalab|load balanc|caching|sharding|consistent hashing|rate limit|cap theorem|microservice/i, items: [["System design primer on GitHub", "https://github.com/donnemartin/system-design-primer"]] },
+  { re: /behavio|star method|tell me about|conflict|leadership|strength|weakness/i, items: [["Behavioral interview guide, Tech Interview Handbook", "https://www.techinterviewhandbook.org/behavioral-interview/"]] },
+];
+const GENERAL_DSA = [["NeetCode roadmap", "https://neetcode.io/roadmap"], ["CP-Algorithms", "https://cp-algorithms.com/"]];
+const SOFT = /behavio|star method|tell me about|conflict|leadership|strength|weakness|resume|salary/i;
+
+async function wikiSource(topic) {
+  try {
+    const sres = await fetch(`https://en.wikipedia.org/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(topic)}&srlimit=1&format=json`, { headers: UA, signal: AbortSignal.timeout(5000) });
+    const title = (await sres.json()).query?.search?.[0]?.title;
+    if (!title) return null;
+    const eres = await fetch(`https://en.wikipedia.org/w/api.php?action=query&prop=extracts&explaintext=1&exsectionformat=plain&exchars=9000&titles=${encodeURIComponent(title)}&format=json`, { headers: UA, signal: AbortSignal.timeout(5000) });
+    const page = Object.values((await eres.json()).query?.pages || {})[0];
+    const text = (page?.extract || "").trim();
+    if (text.length < 400) return null;
+    return { title, text, url: `https://en.wikipedia.org/wiki/${encodeURIComponent(title.replace(/ /g, "_"))}` };
+  } catch {
+    return null;
+  }
+}
+
+async function linkAlive(url) {
+  try {
+    const r = await fetch(url, { headers: UA, redirect: "follow", signal: AbortSignal.timeout(4000) });
+    r.body?.cancel();
+    return r.status !== 404 && r.status !== 410 && r.status < 500;
+  } catch {
+    return false;
+  }
+}
+
+async function curatedSources(topic) {
+  const seen = new Set();
+  let items = [];
+  for (const c of CATALOG) {
+    if (c.re.test(topic)) for (const it of c.items) if (!seen.has(it[1])) { seen.add(it[1]); items.push(it); }
+  }
+  if (items.length === 0 && !SOFT.test(topic)) items = GENERAL_DSA;
+  const checks = await Promise.all(items.map((it) => linkAlive(it[1])));
+  return items.filter((_, i) => checks[i]).map(([title, url]) => ({ title, url }));
+}
+
+const LESSON_SYSTEM = `You write study lessons for software engineering interview preparation, for students.
 Only cover computer science, software engineering, system design, coding interview technique, or behavioral interview preparation. If the request is about anything else, reply with exactly OFFTOPIC and nothing more.
-Write in Markdown. Structure: a short intuition first, then the core idea step by step, then a worked example, then complexity or tradeoffs where relevant, then common interview mistakes, then 3 practice prompts. For algorithms include clean Python code in fenced blocks. Be accurate and concrete. Do not mention that you are an AI.`;
+When a SOURCE is provided, take every fact from it and do not contradict it. Do not invent facts, numbers, benchmarks, company names or links. Never write URLs; sources are listed separately by the app.
+Write thorough Markdown of roughly 900 to 1400 words with this structure: 1) what it is and why interviewers care, 2) the core idea explained step by step with a small concrete example, 3) how to recognise problems that need it, 4) a worked example, with clean Python code in fenced blocks for algorithms, 5) time and space complexity or tradeoffs, 6) common mistakes, 7) three practice prompts of increasing difficulty. Be accurate and concrete. Do not mention that you are an AI.`;
+
+async function saveToLibrary(admin, userId, key) {
+  await admin.from("user_lessons").upsert({ user_id: userId, key }, { onConflict: "user_id,key" });
+}
 
 serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
@@ -203,8 +269,11 @@ serve(async (req) => {
       if (topic.length < 3) return json({ error: "Type a topic first." }, 400);
       const key = topic.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
 
-      const { data: hit } = await admin.from("lessons").select("title, body").eq("key", key).maybeSingle();
-      if (hit) return json({ title: hit.title, body: hit.body, cached: true });
+      const { data: hit } = await admin.from("lessons").select("title, body, sources").eq("key", key).maybeSingle();
+      if (hit) {
+        await saveToLibrary(admin, user.id, key);
+        return json({ key, title: hit.title, body: hit.body, sources: hit.sources || [], cached: true });
+      }
 
       const since = new Date(Date.now() - 24 * 3600 * 1000).toISOString();
       const { count } = await admin
@@ -216,17 +285,24 @@ serve(async (req) => {
         return json({ error: `You have used your ${LESSONS_PER_DAY} new lessons for today. Lessons other people have already generated still open instantly.` }, 429);
       }
 
+      const [wiki, curated] = await Promise.all([SOFT.test(topic) ? Promise.resolve(null) : wikiSource(topic), curatedSources(topic)]);
+      const userMsg = wiki
+        ? `Topic: ${topic}\n\nSOURCE (Wikipedia article "${wiki.title}"):\n${wiki.text}`
+        : `Topic: ${topic}\n\nNo source text is available. Stick to well-established facts and say so briefly if you are unsure of a detail.`;
+
       let out;
       try {
-        out = await llm(LESSON_SYSTEM, [{ role: "user", content: `Write a lesson on: ${topic}` }], 2500, payload?.geminiModel);
+        out = await llm(LESSON_SYSTEM, [{ role: "user", content: userMsg }], 3000, payload?.geminiModel);
       } catch (e) {
         return json({ error: e.message }, e.status || 502);
       }
       const body = out.text.trim();
       if (body.startsWith("OFFTOPIC")) return json({ error: "That topic is outside interview preparation. Try a data structure, algorithm, system design or behavioral topic." }, 400);
 
-      await admin.from("lessons").insert({ key, title: topic, body, created_by: user.id });
-      return json({ title: topic, body, cached: false });
+      const sources = [...curated, ...(wiki ? [{ title: `${wiki.title} on Wikipedia`, url: wiki.url }] : [])];
+      await admin.from("lessons").insert({ key, title: topic, body, sources, created_by: user.id });
+      await saveToLibrary(admin, user.id, key);
+      return json({ key, title: topic, body, sources, cached: false });
     }
 
     return json({ error: "Unknown action" }, 400);

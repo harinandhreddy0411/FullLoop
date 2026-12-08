@@ -360,6 +360,7 @@ window.handleLogin = async function() {
 
         updateAiUsageDisplay();
         await refreshDashboardProfile();
+        loadLibrary();
         navigateTo('view-dashboard');
     } catch (err) {
         showError(err.message);
@@ -419,29 +420,34 @@ async function refreshDashboardProfile() {
     setStat('dashConf', avgConf, 1);
 
     const pill = (t, cls) => `<span class="topic-pill ${cls}">${escapeHtml(t.topic)}</span>`;
-    const emptyNote = '<span class="muted-note">Not enough data yet</span>';
     const strongBox = document.getElementById('dashStrongTopics');
     const weakBox = document.getElementById('dashWeakTopics');
-    strongBox.innerHTML = p.strong_topics.length ? p.strong_topics.map(t => pill(t, 'strong')).join('') : emptyNote;
-    weakBox.innerHTML = p.weak_topics.length ? p.weak_topics.map(t => pill(t, 'weak')).join('') : emptyNote;
+    strongBox.innerHTML = p.strong_topics.length ? p.strong_topics.map(t => pill(t, 'strong')).join('') : '<span class="muted-note">No topic at 70 or above yet</span>';
+    weakBox.innerHTML = p.weak_topics.length ? p.weak_topics.map(t => pill(t, 'weak')).join('') : '<span class="muted-note">No topic below 70 yet</span>';
 
+    const topicScore = (t) => `${Math.round(Number(t.score))}/100`;
     const recs = [];
+    const act = (label, call) => `<button type="button" class="step-btn" data-call="${call}">${label}</button>`;
     if (p.weak_topics.length > 0) {
-        recs.push(`<strong>Priority 1:</strong> Drill down on ${escapeHtml(p.weak_topics[0].topic)}. Generate a study module below.`);
-    }
-    if (avgTech != null && avgTech < 70) {
-        recs.push(`<strong>Action:</strong> Your technical average is low. Practice OAs to improve algorithm time/space recognition.`);
+        const t = p.weak_topics[0];
+        recs.push(`<strong>${escapeHtml(t.topic)}</strong> is your weakest topic, averaging ${topicScore(t)} across your sessions. Read a lesson, then practice it. ${act('Read lesson', `lesson:${t.topic}`)} ${act('Practice now', `practice:${t.topic}`)}`);
     }
     if (avgComm != null && avgComm < 70) {
-        recs.push(`<strong>Action:</strong> Communication metrics flagged. Structure future responses using the STAR method.`);
+        recs.push(`Your communication average is ${Math.round(avgComm)}/100. It combines how clearly you structure answers, filler words, pace and answer length. ${act('Read lesson', 'lesson:How to structure and explain your thinking in a coding interview')}`);
+    }
+    if (avgTech != null && avgTech < 70) {
+        recs.push(`Your technical average is ${Math.round(avgTech)}/100 in mock interviews. ${act('Take a coding test', 'practice:')}`);
     }
     if (avgConf != null && avgConf < 3.5) {
-        recs.push(`<strong>Insight:</strong> Your self-reported confidence is low. Remember it's normal to struggle. Keep practicing.`);
+        recs.push(`Your estimated confidence is ${avgConf.toFixed(1)}/5, based on hesitations, pauses and filler words. It usually rises with repetition. ${act('Start a mock interview', 'interview:')}`);
     }
     if (p.confidence_trend && p.confidence_trend !== 'Stable' && p.session_count > 1) {
-        recs.push(`<strong>Trend:</strong> Your confidence is <strong>${escapeHtml(p.confidence_trend.toLowerCase())}</strong> across recent mock interviews.`);
+        recs.push(`Your estimated confidence is ${escapeHtml(p.confidence_trend.toLowerCase())} across your recent mock interviews.`);
     }
-    if (recs.length === 0) recs.push(`Nothing flagged. Keep practicing to maintain your edge.`);
+    if (p.session_count === 0) {
+        recs.push(`You have no mock interviews yet. One interview gives you communication, composure and confidence scores. ${act('Start a mock interview', 'interview:')}`);
+    }
+    if (recs.length === 0) recs.push(`Nothing is flagged. Try a coding test on a new topic to keep widening your range. ${act('Take a coding test', 'practice:')}`);
     document.getElementById('coachingList').innerHTML = recs.map(r => `<li>${r}</li>`).join('');
 
     const interviews = (Array.isArray(p.history_trend) ? p.history_trend : []).map(t => ({ ...t, type: 'interview' }));
@@ -551,6 +557,43 @@ window.loadHistoricalSession = async function(id) {
 // ==========================================
 // 2. DYNAMIC TEXTBOOK GENERATOR
 // ==========================================
+function renderLessonModal(result) {
+    const body = document.getElementById('modalBody');
+    const html = window.marked ? window.marked.parse(result.body) : `<pre>${escapeHtml(result.body)}</pre>`;
+    const safe = window.DOMPurify ? window.DOMPurify.sanitize(html) : escapeHtml(result.body);
+    const links = (Array.isArray(result.sources) ? result.sources : [])
+        .filter(x => /^https:\/\//.test(x.url))
+        .map(x => `<li><a href="${escapeHtml(x.url)}" target="_blank" rel="noopener">${escapeHtml(x.title)}</a></li>`).join('');
+    body.innerHTML = `<h1 class="lesson-title">${escapeHtml(result.title)}</h1><p class="lesson-saved">Saved to your library</p>${safe}${links ? `<h2>Go deeper</h2><ul class="lesson-links">${links}</ul>` : ''}`;
+}
+
+async function loadLibrary() {
+    const box = document.getElementById('myLessons');
+    if (!box) return;
+    const { data, error } = await supabase.from('user_lessons').select('key, saved_at, lessons(title)').order('saved_at', { ascending: false }).limit(40);
+    if (error || !data || data.length === 0) {
+        box.innerHTML = '<span class="muted-note">Lessons you open are saved here automatically.</span>';
+        return;
+    }
+    box.innerHTML = data.map(r => `<span class="chip saved"><button type="button" class="chip-open" data-key="${escapeHtml(r.key)}">${escapeHtml(r.lessons?.title || r.key)}</button><button type="button" class="chip-x" data-remove="${escapeHtml(r.key)}" aria-label="Remove from library">&times;</button></span>`).join('');
+}
+
+document.getElementById('myLessons')?.addEventListener('click', async (e) => {
+    const open = e.target.closest('[data-key]');
+    const remove = e.target.closest('[data-remove]');
+    if (open) {
+        const modal = document.getElementById('prepModal');
+        modal.classList.add('active');
+        document.getElementById('modalBody').innerHTML = '<div class="lesson-loading"><div class="loader-ring"></div></div>';
+        const { data, error } = await supabase.from('lessons').select('title, body, sources').eq('key', open.dataset.key).maybeSingle();
+        if (error || !data) { document.getElementById('modalBody').innerHTML = '<h3 class="lesson-error">Could not open this lesson</h3>'; return; }
+        renderLessonModal(data);
+    } else if (remove) {
+        await supabase.from('user_lessons').delete().eq('key', remove.dataset.remove);
+        loadLibrary();
+    }
+});
+
 window.askLesson = async function(topicArg) {
     const input = document.getElementById('lessonInput');
     const topic = String(topicArg ?? input?.value ?? '').trim();
@@ -560,7 +603,7 @@ window.askLesson = async function(topicArg) {
     const modal = document.getElementById('prepModal');
     const body = document.getElementById('modalBody');
     modal.classList.add('active');
-    body.innerHTML = `<div class="lesson-loading"><div class="loader-ring"></div><h2>Preparing your lesson on ${escapeHtml(topic)}</h2><p>New topics take about 15 seconds. Topics someone has already asked for open instantly.</p></div>`;
+    body.innerHTML = `<div class="lesson-loading"><div class="loader-ring"></div><h2>Preparing your lesson on ${escapeHtml(topic)}</h2><p>New topics take about 20 seconds because we read a trusted source first. Topics someone has already asked for open instantly.</p></div>`;
 
     try {
         const { data: { session } } = await supabase.auth.getSession();
@@ -572,9 +615,8 @@ window.askLesson = async function(topicArg) {
         });
         const result = await response.json().catch(() => ({}));
         if (!response.ok) throw new Error(result.error || `HTTP ${response.status}`);
-        const html = window.marked ? window.marked.parse(result.body) : `<pre>${escapeHtml(result.body)}</pre>`;
-        const safe = window.DOMPurify ? window.DOMPurify.sanitize(html) : escapeHtml(result.body);
-        body.innerHTML = `<h1 class="lesson-title">${escapeHtml(result.title)}</h1>${safe}`;
+        renderLessonModal(result);
+        loadLibrary();
     } catch (err) {
         body.innerHTML = `<h3 class="lesson-error">Could not load this lesson</h3><p>${escapeHtml(err.message)}</p>`;
     }
@@ -692,6 +734,28 @@ window.moveOAQuestion = async function(direction) {
 
 window.currentOAQuestionData = null; // set when a real seeded question is loaded
 
+let seededTopicsCache = null;
+
+async function getSeededTopics() {
+    if (seededTopicsCache) return seededTopicsCache;
+    const { data } = await supabase.from("questions").select("topic");
+    const topics = [...new Set((data || []).map(r => r.topic).filter(Boolean))];
+    if (topics.length) seededTopicsCache = topics;
+    return topics;
+}
+
+function getSeenQuestionIds() {
+    try { return JSON.parse(localStorage.getItem('fl-seen-questions') || '[]'); } catch { return []; }
+}
+
+function rememberQuestion(id) {
+    try {
+        const seen = getSeenQuestionIds().filter(x => x !== id);
+        seen.push(id);
+        localStorage.setItem('fl-seen-questions', JSON.stringify(seen.slice(-200)));
+    } catch {}
+}
+
 async function fetchSeededQuestion(topic) {
     const { data, error } = await supabase
         .from("questions")
@@ -699,10 +763,15 @@ async function fetchSeededQuestion(topic) {
         .eq("topic", topic);
 
     if (error || !data || data.length === 0) return null;
-    return data[Math.floor(Math.random() * data.length)];
+    const seen = new Set(getSeenQuestionIds());
+    const fresh = data.filter(q => !seen.has(q.id));
+    const pool = fresh.length ? fresh : data;
+    const pick = pool[Math.floor(Math.random() * pool.length)];
+    rememberQuestion(pick.id);
+    return pick;
 }
 
-window.launchOA = async function(companyKey) {
+window.launchOA = async function(companyKey, forcedTopic) {
     navigateTo('view-oa');
     document.getElementById('oaTimer').textContent = "--:--"; // Wait for generation to finish
     currentCompanyKey = companyKey;
@@ -711,8 +780,11 @@ window.launchOA = async function(companyKey) {
     // topic that has seeded questions, so real grading always triggers.
     const TESTING_FORCE_ARRAYS = false;
 
-    const oaTopics = ["Arrays", "Strings", "Hashing", "Trees", "Graphs", "Dynamic Programming", "Greedy", "Binary Search", "Sliding Window"];
-    currentOATopic = TESTING_FORCE_ARRAYS ? "Arrays" : oaTopics[Math.floor(Math.random() * oaTopics.length)];
+    const seededTopics = await getSeededTopics();
+    const oaTopics = seededTopics.length ? seededTopics : ["Arrays", "Strings", "Hashing", "Trees", "Graphs", "Dynamic Programming", "Greedy", "Binary Search", "Sliding Window"];
+    currentOATopic = forcedTopic && oaTopics.includes(forcedTopic)
+        ? forcedTopic
+        : (TESTING_FORCE_ARRAYS ? "Arrays" : oaTopics[Math.floor(Math.random() * oaTopics.length)]);
 
     const terminal = document.getElementById('terminalLog');
     const problemText = document.getElementById('oaProblemText');
@@ -833,29 +905,105 @@ window.changeOALanguage = function() {
 // README), so it can be called directly from the browser. Replaces both
 // the dead public Piston API and the Judge0/RapidAPI path — no Edge
 // Function proxy needed for code execution at all.
-const WANDBOX_COMPILERS = {
-    python: "cpython-3.12.7",
-    javascript: "nodejs-20.17.0",
-    java: "openjdk-jdk-22+36",
-    cpp: "gcc-13.2.0",
-};
+let wandboxCompilers = null;
+
+async function resolveWandboxCompilers() {
+    if (wandboxCompilers) return wandboxCompilers;
+    const res = await fetch("https://wandbox.org/api/list.json");
+    if (!res.ok) throw new Error(`Wandbox list error ${res.status}`);
+    const list = await res.json();
+    const newest = (pred) => list.filter(c => pred(c.name) && !/head/.test(c.name))
+        .map(c => c.name).sort((a, b) => b.localeCompare(a, undefined, { numeric: true }))[0];
+    wandboxCompilers = {
+        python: newest(n => /^cpython-3/.test(n)),
+        javascript: newest(n => /^nodejs-/.test(n)),
+        java: newest(n => /^openjdk-/.test(n)),
+        cpp: newest(n => /^gcc-\d/.test(n)),
+    };
+    return wandboxCompilers;
+}
+
+let pyWorker = null;
+let pyWorkerReady = false;
+
+function pythonWorkerSource() {
+    const py = [
+        "import sys, io, traceback",
+        "sys.stdin = io.StringIO(__stdin)",
+        "_o = io.StringIO(); _e = io.StringIO()",
+        "sys.stdout = _o; sys.stderr = _e",
+        "try:",
+        "    exec(compile(__code, '<solution>', 'exec'), {'__name__': '__main__'})",
+        "except SystemExit:",
+        "    pass",
+        "except BaseException:",
+        "    traceback.print_exc()",
+        "sys.stdout = sys.__stdout__; sys.stderr = sys.__stderr__",
+        "(_o.getvalue(), _e.getvalue())"
+    ].join("\n");
+    return `
+importScripts('https://cdn.jsdelivr.net/pyodide/v0.26.4/full/pyodide.js');
+let py = null;
+self.onmessage = async (e) => {
+  try {
+    if (!py) { py = await loadPyodide(); self.postMessage({ ready: true }); }
+    py.globals.set('__code', e.data.code);
+    py.globals.set('__stdin', e.data.stdin);
+    const out = await py.runPythonAsync(${JSON.stringify(py)});
+    const parts = out.toJs();
+    out.destroy && out.destroy();
+    self.postMessage({ stdout: parts[0], stderr: parts[1] });
+  } catch (err) {
+    self.postMessage({ stdout: '', stderr: String(err) });
+  }
+};`;
+}
+
+function runPythonInBrowser(code, stdin) {
+    return new Promise((resolve, reject) => {
+        if (!pyWorker) {
+            pyWorker = new Worker(URL.createObjectURL(new Blob([pythonWorkerSource()], { type: 'text/javascript' })));
+            pyWorkerReady = false;
+        }
+        const worker = pyWorker;
+        const limit = pyWorkerReady ? 10000 : 45000;
+        const timer = setTimeout(() => {
+            worker.terminate();
+            pyWorker = null;
+            reject(new Error("Time limit exceeded"));
+        }, limit);
+        worker.onmessage = (e) => {
+            if (e.data.ready) { pyWorkerReady = true; return; }
+            clearTimeout(timer);
+            resolve({ stdout: e.data.stdout || "", stderr: e.data.stderr || "", compile_error: "", status: e.data.stderr ? "1" : "0" });
+        };
+        worker.onerror = (err) => { clearTimeout(timer); worker.terminate(); pyWorker = null; reject(new Error(err.message || "Python runtime failed")); };
+        worker.postMessage({ code, stdin: stdin || "" });
+    });
+}
 
 async function executeViaWandbox(sourceCode, stdin, languageKey) {
-    const compiler = WANDBOX_COMPILERS[languageKey] || WANDBOX_COMPILERS.python;
-    const res = await fetch("https://wandbox.org/api/compile.json", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ compiler, code: sourceCode, stdin: stdin || "" }),
-    });
-    if (!res.ok) throw new Error(`Wandbox error ${res.status}`);
-    const result = await res.json();
-    // Normalized shape, independent of Wandbox's specifics.
-    return {
-        stdout: result.program_output || "",
-        stderr: result.program_error || "",
-        compile_error: result.compiler_error || "",
-        status: result.status, // "0" = success
-    };
+    try {
+        const compilers = await resolveWandboxCompilers();
+        const compiler = compilers[languageKey] || compilers.python;
+        const res = await fetch("https://wandbox.org/api/compile.json", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ compiler, code: sourceCode, stdin: stdin || "" }),
+        });
+        if (!res.ok) throw new Error(`Wandbox error ${res.status}`);
+        const result = await res.json();
+        return {
+            stdout: result.program_output || "",
+            stderr: result.program_error || "",
+            compile_error: result.compiler_error || "",
+            status: result.status,
+        };
+    } catch (err) {
+        if (languageKey !== "python") throw err;
+        console.warn("Online runner failed, running Python in the browser instead:", err.message);
+        return runPythonInBrowser(sourceCode, stdin);
+    }
 }
 
 window.runTestCompilation = async function() {
@@ -1454,9 +1602,11 @@ async function finishTurn() {
 
 async function presentProblem() {
     const weak = intelligenceProfile?.weak_topics?.[0]?.topic;
-    const topic = weak && PROBLEM_TOPICS.includes(weak) && Math.random() < 0.5
+    const seededTopics = await getSeededTopics();
+    const pool = seededTopics.length ? seededTopics : PROBLEM_TOPICS;
+    const topic = weak && pool.includes(weak) && Math.random() < 0.5
         ? weak
-        : PROBLEM_TOPICS[Math.floor(Math.random() * PROBLEM_TOPICS.length)];
+        : pool[Math.floor(Math.random() * pool.length)];
 
     let problem = null;
     try {
@@ -1929,3 +2079,13 @@ if (typeof CodeMirror !== 'undefined' && document.getElementById('editorInput'))
         }
     });
 }
+
+document.getElementById('coachingList')?.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-call]');
+    if (!btn) return;
+    const [kind, ...rest] = btn.dataset.call.split(':');
+    const arg = rest.join(':');
+    if (kind === 'lesson') askLesson(arg);
+    else if (kind === 'practice') launchOA('standard', arg || undefined);
+    else if (kind === 'interview') navigateTo('view-setup');
+});

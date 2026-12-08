@@ -50,9 +50,9 @@ ranked_topics as (
     select
         t1.user_id,
         (select jsonb_agg(jsonb_build_object('topic', x.topic, 'score', x.avg_topic_score) order by x.avg_topic_score desc)
-         from (select topic, avg_topic_score from topic_aggs t2 where t2.user_id = t1.user_id order by avg_topic_score desc limit 3) x) as strong_topics,
+         from (select topic, avg_topic_score from topic_aggs t2 where t2.user_id = t1.user_id and t2.avg_topic_score >= 70 order by avg_topic_score desc limit 3) x) as strong_topics,
         (select jsonb_agg(jsonb_build_object('topic', y.topic, 'score', y.avg_topic_score) order by y.avg_topic_score asc)
-         from (select topic, avg_topic_score from topic_aggs t3 where t3.user_id = t1.user_id order by avg_topic_score asc limit 3) y) as weak_topics
+         from (select topic, avg_topic_score from topic_aggs t3 where t3.user_id = t1.user_id and t3.avg_topic_score < 70 order by avg_topic_score asc limit 3) y) as weak_topics
     from (select distinct user_id from topic_aggs) t1
 ),
 session_trends as (

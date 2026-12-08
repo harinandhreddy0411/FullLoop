@@ -444,3 +444,15 @@ a.resource-card { text-decoration: none; color: inherit; }
 .live-panel { display: grid; gap: 16px; }
 .scratch-help { margin: 0 0 10px; font-size: 0.85rem; color: var(--text-soft); }
 .live-stage .metric-row + .metric-row { border-top: 0; }
+
+.library-title { margin: 1.2rem 0 0.5rem; font-size: 1rem; }
+.chip.saved { display: inline-flex; align-items: center; padding: 0; overflow: hidden; }
+.chip-open, .chip-x { font: inherit; font-weight: 700; border: 0; background: transparent; cursor: pointer; color: inherit; }
+.chip-open { padding: 8px 6px 8px 14px; }
+.chip-x { padding: 8px 12px 8px 6px; color: var(--text-soft); }
+.chip-x:hover { color: var(--danger); }
+.lesson-saved { display: inline-block; margin: 0 0 1rem; padding: 4px 10px; border-radius: 999px; background: #DDF6E8; color: #0B6B3A; font-size: 0.8rem; font-weight: 800; }
+.lesson-links a { color: #3E6BF2; font-weight: 700; }
+.step-btn { font: inherit; font-weight: 800; font-size: 0.82rem; margin: 6px 6px 0 0; padding: 6px 12px; border-radius: 999px; border: 1.5px solid currentColor; background: rgba(255,255,255,0.7); color: #3E6BF2; cursor: pointer; }
+.step-btn:hover { background: #fff; }
+.steps-note { margin-top: 0.8rem; font-size: 0.8rem; color: var(--text-soft); }
