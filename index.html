@@ -65,30 +65,29 @@
                 <div class="brand-lockup"><svg class="brand-mark" width="34" height="34"><use href="#i-loop"/></svg><span>FullLoop</span></div>
 
                 <form id="loginForm" class="login-form" novalidate>
-                    <div class="login-step is-current" id="stepEmail">
-                        <h1>Let's get you in</h1>
-                        <p class="lede">Start with your email. If it's new, we'll set up your account in the next step.</p>
-                        <div class="field">
-                            <label for="authEmail">Email</label>
-                            <input type="email" id="authEmail" placeholder="you@college.edu" autocomplete="email" inputmode="email">
-                        </div>
-                        <button type="button" class="btn-main wide" id="emailNext">Continue</button>
+                    <div class="auth-tabs" role="tablist">
+                        <button type="button" class="auth-tab is-active" id="tabSignin" role="tab">Sign in</button>
+                        <button type="button" class="auth-tab" id="tabCreate" role="tab">Create account</button>
                     </div>
-
-                    <div class="login-step" id="stepPassword">
-                        <button type="button" class="back-link" id="backToEmail"><span aria-hidden="true">&larr;</span> <span id="emailEcho"></span></button>
-                        <h1>Now your password</h1>
-                        <p class="lede">Use at least 6 characters. A new email gets an account automatically.</p>
-                        <div class="field">
-                            <label for="authPassword">Password</label>
-                            <div class="field-row">
-                                <input type="password" id="authPassword" placeholder="Your password" autocomplete="current-password">
-                                <button type="button" class="reveal" id="togglePassword" aria-pressed="false">Show</button>
-                            </div>
-                        </div>
-                        <p id="authError" class="form-error" role="alert"></p>
-                        <button type="submit" class="btn-main wide" id="loginBtn">Sign in</button>
+                    <h1 id="authHeading">Welcome back</h1>
+                    <p class="lede" id="authLede">Sign in with the email and password you registered with.</p>
+                    <div class="field">
+                        <label for="authEmail">Email</label>
+                        <input type="email" id="authEmail" placeholder="you@college.edu" autocomplete="email" inputmode="email">
                     </div>
+                    <div class="field">
+                        <label for="authPassword">Password</label>
+                        <div class="field-row">
+                            <input type="password" id="authPassword" placeholder="Your password" autocomplete="current-password">
+                            <button type="button" class="reveal" id="togglePassword" aria-pressed="false">Show</button>
+                        </div>
+                    </div>
+                    <div class="field" id="confirmField" hidden>
+                        <label for="authConfirm">Confirm password</label>
+                        <input type="password" id="authConfirm" placeholder="Type it again" autocomplete="new-password">
+                    </div>
+                    <p id="authError" class="form-error" role="alert"></p>
+                    <button type="submit" class="btn-main wide" id="loginBtn">Sign in</button>
                 </form>
             </main>
         </div>
@@ -199,16 +198,10 @@
                 <div><h2>Practice</h2><p>Timed coding tests with a real editor and real test cases.</p></div>
             </div>
             <div class="card-grid two">
-                <button class="resource-card tone-sky" onclick="launchOA('google')">
+                <button class="resource-card tone-sky" onclick="launchOA('standard')">
                     <span class="card-icon"><svg width="26" height="26"><use href="#i-terminal"/></svg></span>
-                    <h3>Google-style coding test</h3>
-                    <p>Algorithm problems that reward an efficient solution.</p>
-                    <span class="card-action">Start test</span>
-                </button>
-                <button class="resource-card tone-sun" onclick="launchOA('amazon')">
-                    <span class="card-icon"><svg width="26" height="26"><use href="#i-chart"/></svg></span>
-                    <h3>Amazon-style coding test</h3>
-                    <p>Logistics and data-stream problems under time pressure.</p>
+                    <h3>Coding test</h3>
+                    <p>A timed algorithm problem in a real editor, run against hidden test cases.</p>
                     <span class="card-action">Start test</span>
                 </button>
             </div>
@@ -328,15 +321,15 @@ print("System Ready")</textarea>
             </div>
             <button class="btn-outline small" onclick="navigateTo('view-dashboard')">Exit interview</button>
         </div>
-        <div class="dashboard-layout">
-            <div class="sidebar">
+        <div class="live-layout">
+            <div class="live-stage">
                 <div class="video-container"><video id="webcam" autoplay playsinline muted></video></div>
                 <div class="metrics-panel">
                     <div class="metric-row"><span>Face</span><span id="presenceBadge" class="status-badge" style="background:rgba(245,158,11,0.15); color:var(--warning);">CALIBRATING</span></div>
                     <div class="metric-row"><span>Focus</span><span id="gazeBadge" class="status-badge" style="background:rgba(245,158,11,0.15); color:var(--warning);">CALIBRATING</span></div>
                 </div>
             </div>
-            <div class="main-panel">
+            <div class="live-panel">
                 <div class="transcript-box tone-sky">
                     <h4>Interviewer</h4>
                     <div id="aiText" class="ai-text">Connecting...</div>
@@ -351,27 +344,13 @@ print("System Ready")</textarea>
                 </div>
                 <div class="transcript-box" id="liveScratch" hidden>
                     <h4>Scratchpad</h4>
+                    <p class="scratch-help">Your notes and code here are sent to the interviewer along with your next spoken answer. Type as you think, then click Finish answer.</p>
                     <textarea id="liveCode" class="scratchpad" rows="9" spellcheck="false" placeholder="Write pseudocode or code here. The interviewer reads it with your next answer."></textarea>
                 </div>
                 <div class="main-actions">
                     <button id="startBtn" class="btn-main" disabled>Getting ready</button>
                 </div>
             </div>
-        </div>
-    </div>
-
-    <div id="selfReportOverlay" class="self-report-overlay">
-        <div class="self-report-card">
-            <h3>How confident did you feel in this interview?</h3>
-            <p>One tap. It helps calibrate your scores.</p>
-            <div class="confidence-buttons">
-                <button class="conf-btn" data-value="1" onclick="submitSelfReport(1)" aria-label="Not at all confident">😰<span>Not at all</span></button>
-                <button class="conf-btn" data-value="2" onclick="submitSelfReport(2)" aria-label="Unsure">😟<span>Unsure</span></button>
-                <button class="conf-btn" data-value="3" onclick="submitSelfReport(3)" aria-label="Okay">😐<span>Okay</span></button>
-                <button class="conf-btn" data-value="4" onclick="submitSelfReport(4)" aria-label="Confident">🙂<span>Confident</span></button>
-                <button class="conf-btn" data-value="5" onclick="submitSelfReport(5)" aria-label="Very confident">😄<span>Very sure</span></button>
-            </div>
-            <button class="skip-report" onclick="submitSelfReport(null)">Skip</button>
         </div>
     </div>
 
@@ -434,32 +413,30 @@ print("System Ready")</textarea>
 
         var email = document.getElementById("authEmail");
         var pass = document.getElementById("authPassword");
-        var stepEmail = document.getElementById("stepEmail");
-        var stepPass = document.getElementById("stepPassword");
         var err = document.getElementById("authError");
 
-        function goPassword() {
-            var v = email.value.trim();
-            if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v)) {
-                email.classList.add("invalid");
-                email.focus();
-                return;
-            }
-            email.classList.remove("invalid");
-            document.getElementById("emailEcho").textContent = v;
-            stepEmail.classList.remove("is-current");
-            stepPass.classList.add("is-current");
-            err.textContent = "";
-            pass.focus();
-        }
-        function goEmail() {
-            stepPass.classList.remove("is-current");
-            stepEmail.classList.add("is-current");
-            email.focus();
-        }
+        var tabIn = document.getElementById("tabSignin");
+        var tabNew = document.getElementById("tabCreate");
+        var confirmField = document.getElementById("confirmField");
+        window.authMode = "signin";
 
-        document.getElementById("emailNext").addEventListener("click", goPassword);
-        document.getElementById("backToEmail").addEventListener("click", goEmail);
+        window.setAuthMode = function (m) {
+            window.authMode = m;
+            var creating = m === "create";
+            tabIn.classList.toggle("is-active", !creating);
+            tabNew.classList.toggle("is-active", creating);
+            confirmField.hidden = !creating;
+            document.getElementById("authHeading").textContent = creating ? "Create your account" : "Welcome back";
+            document.getElementById("authLede").textContent = creating
+                ? "Use at least 8 characters. You will use this email and password to sign in next time."
+                : "Sign in with the email and password you registered with.";
+            document.getElementById("loginBtn").textContent = creating ? "Create account" : "Sign in";
+            pass.setAttribute("autocomplete", creating ? "new-password" : "current-password");
+            err.textContent = "";
+        };
+
+        tabIn.addEventListener("click", function () { window.setAuthMode("signin"); });
+        tabNew.addEventListener("click", function () { window.setAuthMode("create"); });
         email.addEventListener("input", function () { email.classList.remove("invalid"); });
         document.getElementById("togglePassword").addEventListener("click", function (e) {
             var show = pass.type === "password";
@@ -469,8 +446,7 @@ print("System Ready")</textarea>
         });
         document.getElementById("loginForm").addEventListener("submit", function (e) {
             e.preventDefault();
-            if (stepEmail.classList.contains("is-current")) goPassword();
-            else if (typeof window.handleLogin === "function") window.handleLogin();
+            if (typeof window.handleLogin === "function") window.handleLogin();
         });
     })();
     </script>

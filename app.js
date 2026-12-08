@@ -172,19 +172,19 @@ function getOAFallbackQuestions(companyKey) {
         {
             topic: "Sliding Window",
             difficulty: "Medium",
-            html: `<h3>${companyKey.toUpperCase()} Q1: Longest Stable Window</h3><p>You are given an array of integers and a value <strong>k</strong>. Find the length of the longest contiguous subarray where the difference between the maximum and minimum value is at most <strong>k</strong>.</p><h4>Constraints:</h4><ul><li>1 <= n <= 100000</li><li>0 <= arr[i] <= 1000000000</li><li>0 <= k <= 1000000000</li></ul><h4>Example:</h4><pre style="background:rgba(0,0,0,0.3); padding:10px; border-radius:6px; border: 1px solid rgba(255,255,255,0.1);">Input: arr = [8, 2, 4, 7], k = 4
+            html: `<h3>Q1: Longest Stable Window</h3><p>You are given an array of integers and a value <strong>k</strong>. Find the length of the longest contiguous subarray where the difference between the maximum and minimum value is at most <strong>k</strong>.</p><h4>Constraints:</h4><ul><li>1 <= n <= 100000</li><li>0 <= arr[i] <= 1000000000</li><li>0 <= k <= 1000000000</li></ul><h4>Example:</h4><pre style="background:rgba(0,0,0,0.3); padding:10px; border-radius:6px; border: 1px solid rgba(255,255,255,0.1);">Input: arr = [8, 2, 4, 7], k = 4
 Output: 2</pre>`
         },
         {
             topic: "Hashing",
             difficulty: "Medium",
-            html: `<h3>${companyKey.toUpperCase()} Q2: Pair Sum Frequency</h3><p>Given an integer array and a target, return the number of unique index pairs whose values sum to the target.</p><h4>Constraints:</h4><ul><li>1 <= n <= 200000</li><li>-1000000000 <= arr[i] <= 1000000000</li></ul><h4>Example:</h4><pre style="background:rgba(0,0,0,0.3); padding:10px; border-radius:6px; border: 1px solid rgba(255,255,255,0.1);">Input: arr = [1, 5, 7, -1, 5], target = 6
+            html: `<h3>Q2: Pair Sum Frequency</h3><p>Given an integer array and a target, return the number of unique index pairs whose values sum to the target.</p><h4>Constraints:</h4><ul><li>1 <= n <= 200000</li><li>-1000000000 <= arr[i] <= 1000000000</li></ul><h4>Example:</h4><pre style="background:rgba(0,0,0,0.3); padding:10px; border-radius:6px; border: 1px solid rgba(255,255,255,0.1);">Input: arr = [1, 5, 7, -1, 5], target = 6
 Output: 3</pre>`
         },
         {
             topic: "Graphs",
             difficulty: "Medium-Hard",
-            html: `<h3>${companyKey.toUpperCase()} Q3: Minimum Hops To Service</h3><p>You are given <strong>n</strong> services and directed dependencies. Return the minimum number of dependency hops from service <strong>0</strong> to service <strong>n-1</strong>, or -1 if unreachable.</p><h4>Constraints:</h4><ul><li>1 <= n <= 100000</li><li>0 <= edges.length <= 200000</li></ul><h4>Example:</h4><pre style="background:rgba(0,0,0,0.3); padding:10px; border-radius:6px; border: 1px solid rgba(255,255,255,0.1);">Input: n = 4, edges = [[0,1],[1,3],[0,2]]
+            html: `<h3>Q3: Minimum Hops To Service</h3><p>You are given <strong>n</strong> services and directed dependencies. Return the minimum number of dependency hops from service <strong>0</strong> to service <strong>n-1</strong>, or -1 if unreachable.</p><h4>Constraints:</h4><ul><li>1 <= n <= 100000</li><li>0 <= edges.length <= 200000</li></ul><h4>Example:</h4><pre style="background:rgba(0,0,0,0.3); padding:10px; border-radius:6px; border: 1px solid rgba(255,255,255,0.1);">Input: n = 4, edges = [[0,1],[1,3],[0,2]]
 Output: 2</pre>`
         }
     ];
@@ -314,22 +314,47 @@ window.navigateTo = function(viewId) {
 window.handleLogin = async function() {
     const emailInput = document.getElementById('authEmail').value.trim();
     const passwordInput = document.getElementById('authPassword').value;
+    const creating = window.authMode === 'create';
     const btn = document.getElementById('loginBtn');
     const errBox = document.getElementById('authError');
+    const idleLabel = creating ? "Create account" : "Sign in";
     const showError = (msg) => { errBox.textContent = msg; };
     showError("");
-    if (!emailInput || !passwordInput) { showError("Enter your email and a password."); return; }
-    if (passwordInput.length < 6) { showError("Your password needs at least 6 characters."); return; }
 
-    btn.textContent = "Signing in..."; btn.disabled = true;
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(emailInput)) { showError("Enter a valid email address."); return; }
+    if (!passwordInput) { showError("Enter your password."); return; }
+    if (creating) {
+        if (passwordInput.length < 8) { showError("Your password needs at least 8 characters."); return; }
+        if (passwordInput !== document.getElementById('authConfirm').value) { showError("The two passwords do not match."); return; }
+    }
+
+    btn.textContent = creating ? "Creating your account..." : "Signing in..."; btn.disabled = true;
     try {
-        let { data, error } = await supabase.auth.signInWithPassword({ email: emailInput, password: passwordInput });
-        if (error && (error.status === 400 || error.message.toLowerCase().includes("invalid"))) {
-            btn.textContent = "Creating your account...";
-            const signupResponse = await supabase.auth.signUp({ email: emailInput, password: passwordInput });
-            data = signupResponse.data; error = signupResponse.error;
+        let data, error;
+        if (creating) {
+            ({ data, error } = await supabase.auth.signUp({ email: emailInput, password: passwordInput }));
+            if (!error && data.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) {
+                error = { message: "User already registered" };
+            }
+            if (error && /already registered/i.test(error.message)) {
+                window.setAuthMode('signin');
+                showError("An account with this email already exists. Sign in with your password instead.");
+                return;
+            }
+            if (error) throw error;
+            if (!data.session) {
+                window.setAuthMode('signin');
+                showError("Account created. Check your email to confirm it, then sign in.");
+                return;
+            }
+        } else {
+            ({ data, error } = await supabase.auth.signInWithPassword({ email: emailInput, password: passwordInput }));
+            if (error) {
+                if (/invalid login credentials/i.test(error.message)) throw new Error("Wrong email or password. If you have no account yet, choose Create account.");
+                if (/email not confirmed/i.test(error.message)) throw new Error("Confirm your email first. Check your inbox for the link.");
+                throw error;
+            }
         }
-        if (error) throw error;
         currentUser = data.user;
         document.getElementById('workspaceTitle').textContent = `Hi, ${currentUser.email.split('@')[0]}`;
 
@@ -339,7 +364,7 @@ window.handleLogin = async function() {
     } catch (err) {
         showError(err.message);
     } finally {
-        btn.textContent = "Sign in"; btn.disabled = false;
+        btn.textContent = idleLabel; btn.disabled = false;
     }
 };
 
@@ -565,7 +590,7 @@ window.closePrepModal = function() {
 window.oaQuestionsList = [];
 window.currentOAIndex = 0;
 let isGeneratingNextOA = false;
-let currentCompanyKey = "google";
+let currentCompanyKey = "standard";
 window.oaTimerInterval = null;
 let oaTimeRemaining = 90 * 60; // 90 minutes
 
@@ -615,13 +640,13 @@ window.moveOAQuestion = async function(direction) {
         const seeded = await fetchSeededQuestion(nextTopic);
         if (seeded) {
             window.oaQuestionsList.push({
-                html: `<h3>${seeded.title}</h3><p>${seeded.prompt}</p><p style="color: var(--success); font-size: 0.85em;">[Verified problem — this submission will be graded for real]</p>`,
+                html: `<h3>${seeded.title}</h3><p>${seeded.prompt}</p>`,
                 seededData: seeded,
             });
             window.currentOAIndex = newIndex;
             window.currentOAQuestionData = seeded;
             problemText.innerHTML = window.oaQuestionsList[window.currentOAIndex].html;
-            terminal.innerHTML = `<span style="color: var(--success);">[System] Verified problem loaded. Real grading active.</span>`;
+            terminal.innerHTML = `<span style="color: var(--success);">[System] Problem loaded. Your code runs against hidden test cases.</span>`;
             if (window.changeOALanguage) window.changeOALanguage(); // resets the editor to a clean template
             setCachedContent('oa-cache', currentCompanyKey, { list: window.oaQuestionsList });
             isGeneratingNextOA = false;
@@ -631,7 +656,7 @@ window.moveOAQuestion = async function(direction) {
         window.currentOAQuestionData = null;
         console.warn(`No seeded question for topic "${nextTopic}" — falling back to unscored AI-generated practice problem.`);
 
-        const prompt = `You are a technical interviewer for ${currentCompanyKey}. Generate a completely original Data Structures and Algorithms coding problem focusing specifically on the topic of ${nextTopic}. Format the output EXACTLY like this in plain HTML (no markdown code blocks): <h3>[Problem Title]</h3><p>[Detailed description]</p><h4>Constraints:</h4><ul><li>[Constraint 1]</li></ul><h4>Example:</h4><pre style="background:rgba(0,0,0,0.3); padding:10px; border-radius:6px; border: 1px solid rgba(255,255,255,0.1);">Input: ... Output: ...</pre>`;
+        const prompt = `You are a technical interviewer. Generate a completely original Data Structures and Algorithms coding problem focusing specifically on the topic of ${nextTopic}. Format the output EXACTLY like this in plain HTML (no markdown code blocks): <h3>[Problem Title]</h3><p>[Detailed description]</p><h4>Constraints:</h4><ul><li>[Constraint 1]</li></ul><h4>Example:</h4><pre style="background:rgba(0,0,0,0.3); padding:10px; border-radius:6px; border: 1px solid rgba(255,255,255,0.1);">Input: ... Output: ...</pre>`;
         
         try {
             const generatedText = await callGeminiDynamic(prompt);
@@ -692,7 +717,7 @@ window.launchOA = async function(companyKey) {
     const terminal = document.getElementById('terminalLog');
     const problemText = document.getElementById('oaProblemText');
 
-    document.getElementById('oaTitle').textContent = `Generating ${companyKey.toUpperCase()} Assessment...`;
+    document.getElementById('oaTitle').textContent = "Preparing your coding test...";
 
     // Try a real, verified, gradeable question first (only covers topics
     // that have been seeded — currently just Arrays). If found, this is
@@ -700,11 +725,11 @@ window.launchOA = async function(companyKey) {
     const seeded = await fetchSeededQuestion(currentOATopic);
     if (seeded) {
         window.currentOAQuestionData = seeded;
-        document.getElementById('oaTitle').textContent = `${companyKey.toUpperCase()} Verified OA`;
-        window.oaQuestionsList = [{ html: `<h3>${seeded.title}</h3><p>${seeded.prompt}</p><p style="color: var(--success); font-size: 0.85em;">[Verified problem — this submission will be graded for real]</p>`, seededData: seeded }];
+        document.getElementById('oaTitle').textContent = "Coding test";
+        window.oaQuestionsList = [{ html: `<h3>${seeded.title}</h3><p>${seeded.prompt}</p>`, seededData: seeded }];
         window.currentOAIndex = 0;
         problemText.innerHTML = window.oaQuestionsList[0].html;
-        terminal.innerHTML = `<span style="color: var(--success);">[System] Verified problem loaded. Real grading active.</span>`;
+        terminal.innerHTML = `<span style="color: var(--success);">[System] Problem loaded. Your code runs against hidden test cases.</span>`;
         startOATimer();
         return;
     }
@@ -717,7 +742,7 @@ window.launchOA = async function(companyKey) {
 
     const cachedProblem = getCachedContent('oa-cache', companyKey);
     if (cachedProblem) {
-        document.getElementById('oaTitle').textContent = `${companyKey.toUpperCase()} Practice OA`;
+        document.getElementById('oaTitle').textContent = "Coding test";
         if (cachedProblem.content && cachedProblem.content.list) {
             window.oaQuestionsList = cachedProblem.content.list;
             window.currentOAIndex = 0;
@@ -736,12 +761,12 @@ window.launchOA = async function(companyKey) {
     problemText.innerHTML = `<span style="color: var(--warning);">Requesting new encrypted problem from core AI...</span>`;
     terminal.innerHTML = `<span style="color: var(--text-muted);">// Awaiting dynamic constraints...</span>`;
 
-    const prompt = `You are a technical interviewer for ${companyKey}. Generate a completely original Data Structures and Algorithms coding problem focusing specifically on the topic of ${currentOATopic}. Format the output EXACTLY like this in plain HTML (no markdown code blocks): <h3>[Problem Title]</h3><p>[Detailed description]</p><h4>Constraints:</h4><ul><li>[Constraint 1]</li></ul><h4>Example:</h4><pre style="background:rgba(0,0,0,0.3); padding:10px; border-radius:6px; border: 1px solid rgba(255,255,255,0.1);">Input: ... Output: ...</pre>`;
+    const prompt = `You are a technical interviewer. Generate a completely original Data Structures and Algorithms coding problem focusing specifically on the topic of ${currentOATopic}. Format the output EXACTLY like this in plain HTML (no markdown code blocks): <h3>[Problem Title]</h3><p>[Detailed description]</p><h4>Constraints:</h4><ul><li>[Constraint 1]</li></ul><h4>Example:</h4><pre style="background:rgba(0,0,0,0.3); padding:10px; border-radius:6px; border: 1px solid rgba(255,255,255,0.1);">Input: ... Output: ...</pre>`;
 
     try {
         // Using the unified Auto-Discovery function
         const generatedText = await callGeminiDynamic(prompt);
-        document.getElementById('oaTitle').textContent = `${companyKey.toUpperCase()} Live OA`;
+        document.getElementById('oaTitle').textContent = "Coding test";
         
         window.oaQuestionsList = [{ html: generatedText, seededData: null }];
         window.currentOAIndex = 0;
@@ -752,7 +777,7 @@ window.launchOA = async function(companyKey) {
         startOATimer(); // Start timer now that the dynamic problem is loaded
     } catch (err) {
         if (isLimitOrQuotaMessage(err.message)) {
-            document.getElementById('oaTitle').textContent = `${companyKey.toUpperCase()} Practice OA`;
+            document.getElementById('oaTitle').textContent = "Coding test";
             window.oaQuestionsList = getOAFallbackQuestions(companyKey);
             window.currentOAIndex = 0;
             problemText.innerHTML = window.oaQuestionsList[0].html;
@@ -955,7 +980,6 @@ let answerStartedAt = 0;
 let isRecordingAnswer = false;
 let focusSamples = 0;
 let attentiveSamples = 0;
-let selfReportCallback = null;
 // FER frame collection — populated during recording, consumed in processAnswer
 let ferFrames = [];
 let lastFaceBbox = null; // updated by predictWebcamLoop
@@ -1119,6 +1143,7 @@ function createInterviewSession(roleOption) {
 
 let live = null;
 let answerBuffer = '';
+let resultTimes = [];
 let userStopped = false;
 const MAX_TURNS = 10;
 const PROBLEM_TOPICS = ["Arrays", "Strings", "Hashing", "Trees", "Graphs", "Dynamic Programming", "Greedy", "Binary Search", "Sliding Window"];
@@ -1142,6 +1167,7 @@ function startRecording() {
         isRecordingAnswer = true;
         userStopped = false;
         answerBuffer = '';
+        resultTimes = [];
         focusSamples = 0;
         attentiveSamples = 0;
         ferFrames = [];
@@ -1279,7 +1305,7 @@ if (recognition) {
     recognition.interimResults = false;
     recognition.onresult = (event) => {
         for (let i = event.resultIndex; i < event.results.length; i++) {
-            if (event.results[i].isFinal) answerBuffer += ' ' + event.results[i][0].transcript;
+            if (event.results[i].isFinal) { answerBuffer += ' ' + event.results[i][0].transcript; resultTimes.push(performance.now()); }
         }
         userText.textContent = `"${answerBuffer.trim()}"`;
     };
@@ -1329,20 +1355,36 @@ startBtn.addEventListener('click', () => {
 });
 
 // Show the confidence overlay and return a Promise that resolves with the rating (1–5 or null)
-function promptSelfReport() {
-    return new Promise((resolve) => {
-        selfReportCallback = resolve;
-        document.getElementById('selfReportOverlay').classList.add('active');
-    });
+
+const HEDGE_PATTERN = /\b(i think|i guess|maybe|perhaps|probably|not sure|i am not sure|i'm not sure|kind of|sort of|i don't know|i do not know|might be|i believe|i suppose|something like|um sure|not certain)\b/gi;
+
+function countLongPauses(times) {
+    let n = 0;
+    for (let i = 1; i < times.length; i++) if (times[i] - times[i - 1] > 2500) n++;
+    return n;
 }
 
-window.submitSelfReport = function(value) {
-    document.getElementById('selfReportOverlay').classList.remove('active');
-    if (selfReportCallback) {
-        selfReportCallback(value);
-        selfReportCallback = null;
-    }
-};
+function inferConfidence(turns, composure) {
+    const text = turns.map(t => t.text).join(' ');
+    const words = Math.max(1, countWords(text));
+    const hedgeRate = ((text.match(HEDGE_PATTERN) || []).length / words) * 100;
+    const totalWords = turns.reduce((n, t) => n + t.delivery.words, 0) || 1;
+    const fillerRate = turns.reduce((n, t) => n + (t.delivery.fillerRate ?? 0) * t.delivery.words, 0) / totalWords;
+    const lat = turns.map(t => t.delivery.latencySec).filter(v => v != null);
+    const latency = lat.length ? lat.reduce((a, b) => a + b, 0) / lat.length : 3;
+    const pausesPerTurn = turns.length ? turns.reduce((n, t) => n + t.pauses, 0) / turns.length : 0;
+
+    const speech = [
+        100 - Math.min(100, hedgeRate * 14),
+        100 - Math.min(100, fillerRate * 12),
+        100 - Math.min(100, Math.max(0, latency - 3) * 10),
+        100 - Math.min(100, pausesPerTurn * 25)
+    ];
+    const speechScore = speech.reduce((a, b) => a + b, 0) / speech.length;
+    const blended = composure == null ? speechScore : speechScore * 0.7 + composure * 0.3;
+    const value = 1 + (Math.max(0, Math.min(100, blended)) / 100) * 4;
+    return { value: Math.round(value * 10) / 10, hedgeRate, pausesPerTurn };
+}
 
 function currentScratch() {
     return document.getElementById('liveCode').value.trim();
@@ -1395,6 +1437,7 @@ async function finishTurn() {
         focusSamples,
         attentiveSamples,
         frames: [...ferFrames],
+        pauses: countLongPauses(resultTimes),
         text
     });
     const code = currentScratch();
@@ -1501,7 +1544,6 @@ async function wrapUpInterview(closing) {
 
     const llm = await gradeLiveInterview();
     window.speechSynthesis.cancel();
-    const selfReport = await promptSelfReport();
 
     const turns = live.turns;
     const totalWords = turns.reduce((n, t) => n + t.delivery.words, 0);
@@ -1516,7 +1558,8 @@ async function wrapUpInterview(closing) {
         topic: live.problem.topic,
         prompt: live.problem.title,
         transcript: turns.map(t => t.text).join(' '),
-        selfReport,
+        selfReport: null,
+        confidenceSource: 'inferred',
         llm,
         delivery: {
             words: turns.length ? totalWords / turns.length : 0,
@@ -1530,6 +1573,9 @@ async function wrapUpInterview(closing) {
             voiceSteadiness: null
         }
     });
+    let scored = scoreSession(interviewSession.answers, interviewSession.role);
+    const inferred = inferConfidence(turns, scored.composites?.composure ?? null);
+    interviewSession.answers[interviewSession.answers.length - 1].selfReport = inferred.value;
     interviewSession.latestScore = scoreSession(interviewSession.answers, interviewSession.role);
     renderInterviewReport();
 }
@@ -1825,7 +1871,7 @@ async function renderInterviewReport(isHistorical = false) {
     document.getElementById('reportAnswerList').innerHTML =
         result.perAnswer.map((answer, i) => {
             const raw = interviewSession.answers[i];
-            const conf = raw.selfReport ? CONF_LABELS[raw.selfReport] : null;
+            const conf = raw.selfReport ? `${CONF_LABELS[Math.max(1, Math.min(5, Math.round(raw.selfReport)))]} (estimated ${Number(raw.selfReport).toFixed(1)}/5)` : null;
             const confBadge = conf
                 ? `<span class="self-report-badge">${conf}</span>`
                 : '';

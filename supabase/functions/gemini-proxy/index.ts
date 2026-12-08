@@ -12,8 +12,45 @@ const json = (body, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...CORS, "Content-Type": "application/json" } });
 
 const GROQ_MODEL = Deno.env.get("GROQ_MODEL") || "llama-3.3-70b-versatile";
-const GEMINI_DEFAULT_MODEL = Deno.env.get("GEMINI_CHAT_MODEL") || "models/gemini-2.5-flash";
 const LESSONS_PER_DAY = 8;
+
+let cachedModel = { name: null, at: 0 };
+
+async function discoverGeminiModel(key) {
+  if (cachedModel.name && Date.now() - cachedModel.at < 3600 * 1000) return cachedModel.name;
+  const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${key}&pageSize=200`);
+  const data = await res.json();
+  const usable = (data.models || [])
+    .filter((m) => (m.supportedGenerationMethods || []).includes("generateContent"))
+    .map((m) => m.name)
+    .filter((n) => /flash/.test(n) && !/(image|tts|live|embedding|thinking|exp|audio|robotics|computer)/.test(n));
+  usable.sort((a, b) => b.localeCompare(a, undefined, { numeric: true }));
+  const preferred = usable.find((n) => !/lite/.test(n)) || usable[0];
+  if (!preferred) throw Object.assign(new Error("No usable Gemini model was found for this API key."), { status: 502 });
+  cachedModel = { name: preferred, at: Date.now() };
+  return preferred;
+}
+
+async function callGemini(key, model, system, messages, maxTokens) {
+  const res = await fetch(
+    `https://generativelanguage.googleapis.com/v1beta/${model}:generateContent?key=${key}`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        systemInstruction: { parts: [{ text: system }] },
+        contents: messages.map((m) => ({
+          role: m.role === "assistant" ? "model" : "user",
+          parts: [{ text: m.content }],
+        })),
+        generationConfig: { maxOutputTokens: maxTokens, temperature: 0.6 },
+      }),
+    }
+  );
+  const data = await res.json();
+  const text = data.candidates?.[0]?.content?.parts?.map((p) => p.text).join("") || "";
+  return { ok: res.ok && !!text, status: res.status, text, message: data.error?.message };
+}
 
 async function llm(system, messages, maxTokens, geminiModel) {
   const groqKey = Deno.env.get("GROQ_API_KEY");
@@ -41,29 +78,18 @@ async function llm(system, messages, maxTokens, geminiModel) {
   const geminiKey = Deno.env.get("GEMINI_API_KEY");
   if (!geminiKey) throw Object.assign(new Error("No AI provider is configured."), { status: 503 });
 
-  const model = geminiModel || GEMINI_DEFAULT_MODEL;
-  const res = await fetch(
-    `https://generativelanguage.googleapis.com/v1beta/${model}:generateContent?key=${geminiKey}`,
-    {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        systemInstruction: { parts: [{ text: system }] },
-        contents: messages.map((m) => ({
-          role: m.role === "assistant" ? "model" : "user",
-          parts: [{ text: m.content }],
-        })),
-        generationConfig: { maxOutputTokens: maxTokens, temperature: 0.6 },
-      }),
-    }
-  );
-  const data = await res.json();
-  const text = data.candidates?.[0]?.content?.parts?.map((p) => p.text).join("") || "";
-  if (!res.ok || !text) {
-    const msg = data.error?.message || `AI provider error (groq ${groqStatus ?? "off"}, gemini ${res.status})`;
-    throw Object.assign(new Error(msg), { status: res.status === 429 || groqStatus === 429 ? 429 : 502 });
+  let model = geminiModel || (await discoverGeminiModel(geminiKey));
+  let out = await callGemini(geminiKey, model, system, messages, maxTokens);
+  if (!out.ok && (out.status === 404 || /no longer available|not found/i.test(out.message || ""))) {
+    cachedModel = { name: null, at: 0 };
+    model = await discoverGeminiModel(geminiKey);
+    out = await callGemini(geminiKey, model, system, messages, maxTokens);
   }
-  return { text, provider: "gemini" };
+  if (!out.ok) {
+    const why = groqKey ? `groq status ${groqStatus}` : "GROQ_API_KEY is not set";
+    throw Object.assign(new Error(`${out.message || "AI provider error"} (${why})`), { status: out.status === 429 || groqStatus === 429 ? 429 : 502 });
+  }
+  return { text: out.text, provider: "gemini" };
 }
 
 async function authUser(admin, userToken) {

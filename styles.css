@@ -431,3 +431,16 @@ a.resource-card { text-decoration: none; color: inherit; }
 .modal-body-content pre { background: #F3F5FA; padding: 14px; border-radius: 12px; overflow: auto; font-size: 0.88rem; }
 .modal-body-content code { font-family: ui-monospace, Consolas, monospace; }
 @media (max-width: 640px) { .lesson-ask { flex-direction: column; } }
+
+.auth-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 5px; background: #EEF2FA; border-radius: 14px; margin-bottom: 1.4rem; }
+.auth-tab { font: inherit; font-weight: 800; padding: 10px; border: 0; border-radius: 10px; background: transparent; color: var(--text-soft); cursor: pointer; }
+.auth-tab.is-active { background: #fff; color: var(--ink); box-shadow: 0 1px 4px rgba(27,35,51,0.12); }
+.login-form .field input[type="password"], .login-form .field input[type="email"] { width: 100%; box-sizing: border-box; }
+.live-layout { width: 100%; max-width: 860px; margin: 0 auto; display: grid; gap: 16px; }
+.live-stage { display: grid; gap: 12px; justify-items: center; }
+.live-stage .video-container { width: 100%; max-width: 640px; aspect-ratio: 16 / 10; }
+.live-stage .metrics-panel { display: flex; gap: 28px; justify-content: center; width: 100%; max-width: 640px; box-sizing: border-box; }
+.live-stage .metric-row { gap: 10px; }
+.live-panel { display: grid; gap: 16px; }
+.scratch-help { margin: 0 0 10px; font-size: 0.85rem; color: var(--text-soft); }
+.live-stage .metric-row + .metric-row { border-top: 0; }

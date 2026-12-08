@@ -15,7 +15,7 @@ with base as (
             from jsonb_array_elements(
                 case when jsonb_typeof(s.answers) = 'array' then s.answers else '[]'::jsonb end
             ) a
-            where a->>'selfReport' ~ '^[1-5]$'
+            where a->>'selfReport' ~ '^[1-5](\.[0-9]+)?$'
         ) as session_conf
     from public.sessions s
 ),
