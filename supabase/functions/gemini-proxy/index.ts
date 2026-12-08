@@ -192,7 +192,9 @@ When a SOURCE is provided, take every fact from it and do not contradict it. Do 
 Write thorough Markdown of roughly 900 to 1400 words with this structure: 1) what it is and why interviewers care, 2) the core idea explained step by step with a small concrete example, 3) how to recognise problems that need it, 4) a worked example, with clean Python code in fenced blocks for algorithms, 5) time and space complexity or tradeoffs, 6) common mistakes, 7) three practice prompts of increasing difficulty. Be accurate and concrete. Do not mention that you are an AI.`;
 
 async function saveToLibrary(admin, userId, key) {
-  await admin.from("user_lessons").upsert({ user_id: userId, key }, { onConflict: "user_id,key" });
+  const { error } = await admin.from("user_lessons").upsert({ user_id: userId, key }, { onConflict: "user_id,key" });
+  if (error) console.error("saveToLibrary failed:", error.message);
+  return error ? error.message : null;
 }
 
 serve(async (req) => {
@@ -271,8 +273,8 @@ serve(async (req) => {
 
       const { data: hit } = await admin.from("lessons").select("title, body, sources").eq("key", key).maybeSingle();
       if (hit) {
-        await saveToLibrary(admin, user.id, key);
-        return json({ key, title: hit.title, body: hit.body, sources: hit.sources || [], cached: true });
+        const saveError = await saveToLibrary(admin, user.id, key);
+        return json({ key, title: hit.title, body: hit.body, sources: hit.sources || [], cached: true, saved: !saveError, saveError });
       }
 
       const since = new Date(Date.now() - 24 * 3600 * 1000).toISOString();
@@ -301,8 +303,8 @@ serve(async (req) => {
 
       const sources = [...curated, ...(wiki ? [{ title: `${wiki.title} on Wikipedia`, url: wiki.url }] : [])];
       await admin.from("lessons").insert({ key, title: topic, body, sources, created_by: user.id });
-      await saveToLibrary(admin, user.id, key);
-      return json({ key, title: topic, body, sources, cached: false });
+      const saveError = await saveToLibrary(admin, user.id, key);
+      return json({ key, title: topic, body, sources, cached: false, saved: !saveError, saveError });
     }
 
     return json({ error: "Unknown action" }, 400);

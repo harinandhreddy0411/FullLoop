@@ -564,14 +564,18 @@ function renderLessonModal(result) {
     const links = (Array.isArray(result.sources) ? result.sources : [])
         .filter(x => /^https:\/\//.test(x.url))
         .map(x => `<li><a href="${escapeHtml(x.url)}" target="_blank" rel="noopener">${escapeHtml(x.title)}</a></li>`).join('');
-    body.innerHTML = `<h1 class="lesson-title">${escapeHtml(result.title)}</h1><p class="lesson-saved">Saved to your library</p>${safe}${links ? `<h2>Go deeper</h2><ul class="lesson-links">${links}</ul>` : ''}`;
+    body.innerHTML = `<h1 class="lesson-title">${escapeHtml(result.title)}</h1>${result.saved === true ? '<p class="lesson-saved">Saved to your library</p>' : (result.saved === false ? `<p class="lesson-saved warn">Not saved: ${escapeHtml(result.saveError || 'database setup missing')}</p>` : '')}${safe}${links ? `<h2>Go deeper</h2><ul class="lesson-links">${links}</ul>` : ''}`;
 }
 
 async function loadLibrary() {
     const box = document.getElementById('myLessons');
     if (!box) return;
     const { data, error } = await supabase.from('user_lessons').select('key, saved_at, lessons(title)').order('saved_at', { ascending: false }).limit(40);
-    if (error || !data || data.length === 0) {
+    if (error) {
+        box.innerHTML = `<span class="muted-note">Could not load your library: ${escapeHtml(error.message)}</span>`;
+        return;
+    }
+    if (!data || data.length === 0) {
         box.innerHTML = '<span class="muted-note">Lessons you open are saved here automatically.</span>';
         return;
     }
@@ -587,7 +591,7 @@ document.getElementById('myLessons')?.addEventListener('click', async (e) => {
         document.getElementById('modalBody').innerHTML = '<div class="lesson-loading"><div class="loader-ring"></div></div>';
         const { data, error } = await supabase.from('lessons').select('title, body, sources').eq('key', open.dataset.key).maybeSingle();
         if (error || !data) { document.getElementById('modalBody').innerHTML = '<h3 class="lesson-error">Could not open this lesson</h3>'; return; }
-        renderLessonModal(data);
+        renderLessonModal({ ...data, saved: true });
     } else if (remove) {
         await supabase.from('user_lessons').delete().eq('key', remove.dataset.remove);
         loadLibrary();
