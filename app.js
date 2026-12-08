@@ -568,7 +568,7 @@ window.askLesson = async function(topicArg) {
         const response = await fetch(PROXY_URL, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${supabaseKey}`, 'apikey': supabaseKey },
-            body: JSON.stringify({ action: 'lesson', userToken: session.access_token, payload: { topic } })
+            body: JSON.stringify({ action: 'lesson', userToken: session.access_token, payload: { topic, geminiModel: typeof activeResolvedModel !== 'undefined' ? activeResolvedModel : null } })
         });
         const result = await response.json().catch(() => ({}));
         if (!response.ok) throw new Error(result.error || `HTTP ${response.status}`);

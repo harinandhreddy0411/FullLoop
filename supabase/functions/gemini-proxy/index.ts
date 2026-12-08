@@ -11,24 +11,35 @@ const CORS = {
 const json = (body, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...CORS, "Content-Type": "application/json" } });
 
-const GROQ_MODEL = Deno.env.get("GROQ_MODEL") || "llama-3.3-70b-versatile";
 const LESSONS_PER_DAY = 8;
 
-let cachedModel = { name: null, at: 0 };
+const GROQ_PREFERRED = ["llama-3.3-70b-versatile", "openai/gpt-oss-120b", "llama-3.1-8b-instant", "openai/gpt-oss-20b"];
 
-async function discoverGeminiModel(key) {
-  if (cachedModel.name && Date.now() - cachedModel.at < 3600 * 1000) return cachedModel.name;
+let groqModels = { list: null, at: 0 };
+let geminiModels = { list: null, at: 0 };
+
+async function listGroqModels(key) {
+  if (groqModels.list && Date.now() - groqModels.at < 3600 * 1000) return groqModels.list;
+  const res = await fetch("https://api.groq.com/openai/v1/models", { headers: { Authorization: `Bearer ${key}` } });
+  if (!res.ok) return { error: res.status };
+  const data = await res.json();
+  const ids = (data.data || []).map((m) => m.id);
+  groqModels = { list: ids, at: Date.now() };
+  return ids;
+}
+
+async function listGeminiModels(key) {
+  if (geminiModels.list && Date.now() - geminiModels.at < 3600 * 1000) return geminiModels.list;
   const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${key}&pageSize=200`);
   const data = await res.json();
   const usable = (data.models || [])
     .filter((m) => (m.supportedGenerationMethods || []).includes("generateContent"))
     .map((m) => m.name)
-    .filter((n) => /flash/.test(n) && !/(image|tts|live|embedding|thinking|exp|audio|robotics|computer)/.test(n));
+    .filter((n) => /flash/.test(n) && !/(image|tts|live|embedding|thinking|exp|audio|robotics|computer|omni|preview)/.test(n));
   usable.sort((a, b) => b.localeCompare(a, undefined, { numeric: true }));
-  const preferred = usable.find((n) => !/lite/.test(n)) || usable[0];
-  if (!preferred) throw Object.assign(new Error("No usable Gemini model was found for this API key."), { status: 502 });
-  cachedModel = { name: preferred, at: Date.now() };
-  return preferred;
+  const ordered = [...usable.filter((n) => !/lite/.test(n)), ...usable.filter((n) => /lite/.test(n))];
+  geminiModels = { list: ordered, at: Date.now() };
+  return ordered;
 }
 
 async function callGemini(key, model, system, messages, maxTokens) {
@@ -49,47 +60,63 @@ async function callGemini(key, model, system, messages, maxTokens) {
   );
   const data = await res.json();
   const text = data.candidates?.[0]?.content?.parts?.map((p) => p.text).join("") || "";
-  return { ok: res.ok && !!text, status: res.status, text, message: data.error?.message };
+  return { ok: res.ok && !!text, status: res.status, text, message: data.error?.message || "" };
 }
 
 async function llm(system, messages, maxTokens, geminiModel) {
   const groqKey = Deno.env.get("GROQ_API_KEY");
-  let groqStatus = null;
+  const problems = [];
 
   if (groqKey) {
-    const res = await fetch("https://api.groq.com/openai/v1/chat/completions", {
-      method: "POST",
-      headers: { "Content-Type": "application/json", Authorization: `Bearer ${groqKey}` },
-      body: JSON.stringify({
-        model: GROQ_MODEL,
-        temperature: 0.6,
-        max_tokens: maxTokens,
-        messages: [{ role: "system", content: system }, ...messages],
-      }),
-    });
-    if (res.ok) {
-      const data = await res.json();
-      const text = data.choices?.[0]?.message?.content;
-      if (text) return { text, provider: "groq" };
+    const ids = await listGroqModels(groqKey);
+    if (ids.error) {
+      problems.push(`groq key rejected (status ${ids.error})`);
+    } else {
+      const envModel = Deno.env.get("GROQ_MODEL");
+      const candidates = [envModel, ...GROQ_PREFERRED].filter((m, i, arr) => m && ids.includes(m) && arr.indexOf(m) === i);
+      if (candidates.length === 0) candidates.push(...ids.filter((id) => !/(whisper|guard|tts|orpheus|embed)/.test(id)).slice(0, 2));
+      for (const model of candidates.slice(0, 3)) {
+        const res = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Authorization: `Bearer ${groqKey}` },
+          body: JSON.stringify({
+            model,
+            temperature: 0.6,
+            max_tokens: maxTokens,
+            messages: [{ role: "system", content: system }, ...messages],
+          }),
+        });
+        if (res.ok) {
+          const data = await res.json();
+          const text = data.choices?.[0]?.message?.content;
+          if (text) return { text, provider: "groq" };
+        }
+        const body = await res.text().catch(() => "");
+        problems.push(`groq ${model} ${res.status}: ${body.slice(0, 140)}`);
+      }
     }
-    groqStatus = res.status;
+  } else {
+    problems.push("GROQ_API_KEY is not set");
   }
 
   const geminiKey = Deno.env.get("GEMINI_API_KEY");
-  if (!geminiKey) throw Object.assign(new Error("No AI provider is configured."), { status: 503 });
+  if (!geminiKey) throw Object.assign(new Error(`No AI provider worked. ${problems.join(" | ")}`), { status: 503 });
 
-  let model = geminiModel || (await discoverGeminiModel(geminiKey));
-  let out = await callGemini(geminiKey, model, system, messages, maxTokens);
-  if (!out.ok && (out.status === 404 || /no longer available|not found/i.test(out.message || ""))) {
-    cachedModel = { name: null, at: 0 };
-    model = await discoverGeminiModel(geminiKey);
-    out = await callGemini(geminiKey, model, system, messages, maxTokens);
+  const tried = [];
+  const models = [geminiModel, ...(await listGeminiModels(geminiKey))].filter((m, i, arr) => m && arr.indexOf(m) === i).slice(0, 3);
+  let lastStatus = 502;
+  for (const model of models) {
+    const out = await callGemini(geminiKey, model, system, messages, maxTokens);
+    if (out.ok) return { text: out.text, provider: "gemini" };
+    lastStatus = out.status;
+    tried.push(`${model} ${out.status}`);
+    if (out.status !== 429 && out.status !== 404) break;
   }
-  if (!out.ok) {
-    const why = groqKey ? `groq status ${groqStatus}` : "GROQ_API_KEY is not set";
-    throw Object.assign(new Error(`${out.message || "AI provider error"} (${why})`), { status: out.status === 429 || groqStatus === 429 ? 429 : 502 });
-  }
-  return { text: out.text, provider: "gemini" };
+  const quota = lastStatus === 429;
+  const msg = quota
+    ? "The free AI quota is used up for now. Try again later."
+    : "The AI service could not answer right now.";
+  throw Object.assign(new Error(`${msg} Details: ${problems.join(" | ")}; gemini ${tried.join(", ")}`), { status: quota ? 429 : 502 });
 }
 
 async function authUser(admin, userToken) {
