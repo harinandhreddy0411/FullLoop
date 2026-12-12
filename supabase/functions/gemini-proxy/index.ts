@@ -12,6 +12,7 @@ const json = (body, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...CORS, "Content-Type": "application/json" } });
 
 const LESSONS_PER_DAY = 8;
+const CHAT_PER_DAY = Number(Deno.env.get("CHAT_PER_DAY")) || 60;
 
 const GROQ_PREFERRED = ["llama-3.3-70b-versatile", "openai/gpt-oss-120b", "llama-3.1-8b-instant", "openai/gpt-oss-20b"];
 
@@ -117,6 +118,16 @@ async function llm(system, messages, maxTokens, geminiModel) {
     ? "The free AI quota is used up for now. Try again later."
     : "The AI service could not answer right now.";
   throw Object.assign(new Error(`${msg} Details: ${problems.join(" | ")}; gemini ${tried.join(", ")}`), { status: quota ? 429 : 502 });
+}
+
+async function chatUsed(admin, userId) {
+  const day = new Date().toISOString().slice(0, 10);
+  const { data } = await admin.from("ai_usage").select("count").eq("user_id", userId).eq("day", day).eq("kind", "chat").maybeSingle();
+  return { day, used: data?.count ?? 0 };
+}
+
+async function chatCount(admin, userId, day, used) {
+  await admin.from("ai_usage").upsert({ user_id: userId, day, kind: "chat", count: used + 1 }, { onConflict: "user_id,day,kind" });
 }
 
 async function authUser(admin, userToken) {
@@ -257,8 +268,14 @@ serve(async (req) => {
         }));
       if (!system || messages.length === 0) return json({ error: "Bad request" }, 400);
       const maxTokens = Math.min(Number(payload?.maxTokens) || 400, 1200);
+      const { day, used } = await chatUsed(admin, user.id);
+      if (used >= CHAT_PER_DAY) {
+        return json({ error: `You have used your ${CHAT_PER_DAY} interview AI calls for today. The limit resets at 5:30 AM IST.` }, 429);
+      }
       try {
-        return json(await llm(system, messages, maxTokens, payload?.geminiModel));
+        const out = await llm(system, messages, maxTokens, payload?.geminiModel);
+        await chatCount(admin, user.id, day, used);
+        return json(out);
       } catch (e) {
         return json({ error: e.message }, e.status || 502);
       }
