@@ -120,6 +120,142 @@ async function llm(system, messages, maxTokens, geminiModel) {
   throw Object.assign(new Error(`${msg} Details: ${problems.join(" | ")}; gemini ${tried.join(", ")}`), { status: quota ? 429 : 502 });
 }
 
+const WB_LANGS = {
+  python: { language: "Python", name: /^cpython-3/ },
+  javascript: { language: "JavaScript", name: /^nodejs-/ },
+  java: { language: "Java", name: /^openjdk-/ },
+  cpp: { language: "C++", name: /^gcc-\d[\d.]*$/ },
+  c: { language: "C", name: /^gcc-[\d.]+-c$/ },
+  csharp: { language: "C#", name: /./ },
+  go: { language: "Go", name: /^go-/ },
+  rust: { language: "Rust", name: /^rust-/ },
+  ruby: { language: "Ruby", name: /^ruby-/ },
+  typescript: { language: "TypeScript", name: /^typescript-/ },
+};
+const GRADES_PER_DAY = Number(Deno.env.get("GRADES_PER_DAY")) || 40;
+const GRADE_CONCURRENCY = 3;
+
+let wbCache = { map: null, at: 0 };
+
+async function wandboxCompilers() {
+  if (wbCache.map && Date.now() - wbCache.at < 3600 * 1000) return wbCache.map;
+  const res = await fetch("https://wandbox.org/api/list.json", { signal: AbortSignal.timeout(8000) });
+  if (!res.ok) throw new Error(`Wandbox list error ${res.status}`);
+  const list = await res.json();
+  const map = {};
+  for (const [key, cfg] of Object.entries(WB_LANGS)) {
+    const options = list.filter((c) => c.language === cfg.language && !/head|trunk|master/i.test(c.name));
+    const preferred = options.filter((c) => cfg.name.test(c.name));
+    const pool = (preferred.length ? preferred : options).map((c) => c.name);
+    pool.sort((a, b) => b.localeCompare(a, undefined, { numeric: true }));
+    if (pool[0]) map[key] = pool[0];
+  }
+  wbCache = { map, at: Date.now() };
+  return map;
+}
+
+async function runOnWandbox(compiler, code, stdin) {
+  for (let attempt = 1; attempt <= 2; attempt++) {
+    try {
+      const res = await fetch("https://wandbox.org/api/compile.json", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ compiler, code, stdin }),
+        signal: AbortSignal.timeout(25000),
+      });
+      if (res.ok) {
+        const r = await res.json();
+        return { ok: true, stdout: r.program_output || "", stderr: r.program_error || "", compileError: r.compiler_error || "", status: String(r.status ?? "0") };
+      }
+      if (res.status < 500 && res.status !== 429) return { ok: false };
+    } catch {
+      /* retry once */
+    }
+    await new Promise((r) => setTimeout(r, 1200));
+  }
+  return { ok: false };
+}
+
+const norm = (t) => String(t ?? "").replace(/\r\n/g, "\n").trim();
+
+async function gradeSubmission(admin, user, payload) {
+  const language = String(payload?.language || "");
+  const code = String(payload?.code || "");
+  const questionId = String(payload?.questionId ?? "");
+  if (!WB_LANGS[language]) return { status: 400, body: { error: "Unsupported language." } };
+  if (code.trim().length < 5 || code.length > 30000) return { status: 400, body: { error: "Write your solution first." } };
+
+  const day = new Date().toISOString().slice(0, 10);
+  const { data: u } = await admin.from("ai_usage").select("count").eq("user_id", user.id).eq("day", day).eq("kind", "grade").maybeSingle();
+  const used = u?.count ?? 0;
+  if (used >= GRADES_PER_DAY) return { status: 429, body: { error: `You have used your ${GRADES_PER_DAY} graded submissions for today.` } };
+
+  const { data: q } = await admin.from("questions").select("id, topic, test_cases").eq("id", questionId).maybeSingle();
+  if (!q) return { status: 404, body: { error: "Question not found." } };
+  const { data: t } = await admin.from("question_tests").select("test_cases").eq("question_id", questionId).maybeSingle();
+  const tests = (t?.test_cases || q.test_cases || []).filter((x) => x && x.input !== undefined);
+  if (!tests.length) return { status: 422, body: { error: "This question has no tests." } };
+
+  let compiler;
+  try {
+    compiler = (await wandboxCompilers())[language];
+  } catch (e) {
+    return { status: 503, body: { error: "The code runner is not reachable right now. Nothing was saved. Try again in a minute." } };
+  }
+  if (!compiler) return { status: 400, body: { error: "That language is not available right now." } };
+
+  const results = new Array(tests.length);
+  let compileError = "";
+  let next = 0;
+  async function worker() {
+    while (true) {
+      const i = next++;
+      if (i >= tests.length || compileError) return;
+      const test = tests[i];
+      const expected = test.expected_output ?? test.expected ?? test.output;
+      const r = await runOnWandbox(compiler, code, String(test.input));
+      if (!r.ok) { results[i] = { verdict: "unavailable" }; continue; }
+      if (r.compileError && r.status !== "0") { compileError = r.compileError; return; }
+      if (r.status !== "0") { results[i] = { verdict: "runtime error", detail: (r.stderr || "").slice(0, 300) }; continue; }
+      results[i] = { verdict: norm(r.stdout) === norm(expected) ? "pass" : "wrong answer" };
+    }
+  }
+  await Promise.all(Array.from({ length: GRADE_CONCURRENCY }, worker));
+
+  if (compileError) return { status: 200, body: { compileError: compileError.slice(0, 1500), passed: 0, total: tests.length, score: 0, saved: false } };
+
+  const unavailable = results.filter((r) => !r || r.verdict === "unavailable").length;
+  if (unavailable * 2 >= tests.length) {
+    return { status: 503, body: { error: "The code runner was too busy to grade this. Nothing was saved. Try again in a minute." } };
+  }
+
+  const passed = results.filter((r) => r?.verdict === "pass").length;
+  const score = Math.round((passed / tests.length) * 100);
+
+  await admin.from("ai_usage").upsert({ user_id: user.id, day, kind: "grade", count: used + 1 }, { onConflict: "user_id,day,kind" });
+  const { error } = await admin.from("sessions").insert({
+    user_id: user.id,
+    role: "oa",
+    overall_score: score,
+    composites: null,
+    topic_scores: { [q.topic]: score },
+    answers: [],
+    activity_type: "oa",
+    created_at: new Date().toISOString(),
+  });
+
+  return {
+    status: 200,
+    body: {
+      passed,
+      total: tests.length,
+      score,
+      saved: !error,
+      results: results.map((r, i) => ({ n: i + 1, verdict: r?.verdict || "unavailable", detail: r?.detail || undefined })),
+    },
+  };
+}
+
 async function chatUsed(admin, userId) {
   const day = new Date().toISOString().slice(0, 10);
   const { data } = await admin.from("ai_usage").select("count").eq("user_id", userId).eq("day", day).eq("kind", "chat").maybeSingle();
@@ -242,6 +378,7 @@ serve(async (req) => {
       const user = await authUser(admin, userToken);
       if (!user) return json({ error: "Unauthorized" }, 401);
       const { role, overall, composites, topic_scores, answers, activity_type } = payload;
+      if (activity_type === "oa") return json({ error: "Coding test scores are recorded by the grader only." }, 403);
       const { error } = await admin.from("sessions").insert({
         user_id: user.id,
         role,
@@ -254,6 +391,13 @@ serve(async (req) => {
       });
       if (error) throw error;
       return json({ ok: true });
+    }
+
+    if (action === "grade_oa") {
+      const user = await authUser(admin, userToken);
+      if (!user) return json({ error: "Unauthorized" }, 401);
+      const out = await gradeSubmission(admin, user, payload);
+      return json(out.body, out.status);
     }
 
     if (action === "chat") {

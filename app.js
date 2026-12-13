@@ -777,6 +777,7 @@ async function fetchSeededQuestion(topic) {
 
 window.launchOA = async function(companyKey, forcedTopic) {
     navigateTo('view-oa');
+    resolveWandboxCompilers().catch(() => {});
     document.getElementById('oaTimer').textContent = "--:--"; // Wait for generation to finish
     currentCompanyKey = companyKey;
     
@@ -869,38 +870,40 @@ window.launchOA = async function(companyKey, forcedTopic) {
 // 4. MULTI-LANGUAGE COMPILER
 // ==========================================
 let currentOALanguage = "python";
-let currentOAVersion = "3.10.0";
 let currentOATopic = "Algorithms";
+
+const OA_LANGS = {
+    python: { label: "Python 3", wbLanguage: "Python", wbName: /^cpython-3/, mode: "python",
+        template: 'import sys\n\n\ndef solve(lines):\n    return ""\n\n\nif __name__ == "__main__":\n    lines = sys.stdin.read().split("\\n")\n    print(solve(lines))\n' },
+    javascript: { label: "JavaScript (Node.js)", wbLanguage: "JavaScript", wbName: /^nodejs-/, mode: "javascript",
+        template: 'const lines = require("fs").readFileSync(0, "utf8").split("\\n");\n\nfunction solve(lines) {\n    return "";\n}\n\nconsole.log(solve(lines));\n' },
+    java: { label: "Java", wbLanguage: "Java", wbName: /^openjdk-/, mode: "text/x-java",
+        template: 'import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        System.out.println("");\n    }\n}\n' },
+    cpp: { label: "C++", wbLanguage: "C++", wbName: /^gcc-\d[\d.]*$/, mode: "text/x-c++src",
+        template: '#include <bits/stdc++.h>\nusing namespace std;\n\nint main() {\n    ios::sync_with_stdio(false);\n    cin.tie(nullptr);\n    cout << "" << endl;\n    return 0;\n}\n' },
+    c: { label: "C", wbLanguage: "C", wbName: /^gcc-[\d.]+-c$/, mode: "text/x-csrc",
+        template: '#include <stdio.h>\n\nint main(void) {\n    printf("\\n");\n    return 0;\n}\n' },
+    csharp: { label: "C#", wbLanguage: "C#", wbName: /./, mode: "text/x-csharp",
+        template: 'using System;\n\npublic class Program {\n    public static void Main() {\n        Console.WriteLine("");\n    }\n}\n' },
+    go: { label: "Go", wbLanguage: "Go", wbName: /^go-/, mode: "text/x-go",
+        template: 'package main\n\nimport (\n\t"bufio"\n\t"fmt"\n\t"os"\n)\n\nfunc main() {\n\treader := bufio.NewReader(os.Stdin)\n\t_ = reader\n\tfmt.Println("")\n}\n' },
+    rust: { label: "Rust", wbLanguage: "Rust", wbName: /^rust-/, mode: "rust",
+        template: 'use std::io::{self, Read};\n\nfn main() {\n    let mut input = String::new();\n    io::stdin().read_to_string(&mut input).unwrap();\n    println!("");\n}\n' },
+    ruby: { label: "Ruby", wbLanguage: "Ruby", wbName: /^ruby-/, mode: "ruby",
+        template: 'lines = STDIN.read.split("\\n")\nputs ""\n' },
+    typescript: { label: "TypeScript", wbLanguage: "TypeScript", wbName: /^typescript-/, mode: "javascript",
+        template: 'import * as fs from "fs";\n\nconst lines: string[] = fs.readFileSync(0, "utf8").split("\\n");\nconsole.log("");\n' }
+};
 
 window.changeOALanguage = function() {
     const lang = document.getElementById('languageSelect').value;
     currentOALanguage = lang;
-    let mode = 'python';
-    let defaultCode = '';
-
-    if (lang === 'python') {
-        mode = 'python';
-        currentOAVersion = '3.10.0';
-        defaultCode = 'def solution():\n    # Write your optimal logic here\n    pass\n\n# Test your output\nprint("System Ready")';
-    } else if (lang === 'javascript') {
-        mode = 'javascript';
-        currentOAVersion = '18.15.0';
-        defaultCode = 'function solution() {\n    // Write your optimal logic here\n}\n\n// Test your output\nconsole.log("System Ready");';
-    } else if (lang === 'java') {
-        mode = 'text/x-java';
-        currentOAVersion = '15.0.2';
-        defaultCode = 'public class Main {\n    public static void main(String[] args) {\n        // Write your optimal logic here\n        System.out.println("System Ready");\n    }\n}';
-    } else if (lang === 'cpp') {
-        mode = 'text/x-c++src';
-        currentOAVersion = '10.2.0';
-        defaultCode = '#include <iostream>\n\nint main() {\n    // Write your optimal logic here\n    std::cout << "System Ready" << std::endl;\n    return 0;\n}';
-    }
-
+    const cfg = OA_LANGS[lang] || OA_LANGS.python;
     if (window.cmEditor) {
-        window.cmEditor.setOption("mode", mode);
-        window.cmEditor.setValue(defaultCode);
+        window.cmEditor.setOption("mode", cfg.mode);
+        window.cmEditor.setValue(cfg.template);
     } else {
-        document.getElementById('editorInput').value = defaultCode;
+        document.getElementById('editorInput').value = cfg.template;
     }
 };
 
@@ -916,15 +919,72 @@ async function resolveWandboxCompilers() {
     const res = await fetch("https://wandbox.org/api/list.json");
     if (!res.ok) throw new Error(`Wandbox list error ${res.status}`);
     const list = await res.json();
-    const newest = (pred) => list.filter(c => pred(c.name) && !/head/.test(c.name))
-        .map(c => c.name).sort((a, b) => b.localeCompare(a, undefined, { numeric: true }))[0];
-    wandboxCompilers = {
-        python: newest(n => /^cpython-3/.test(n)),
-        javascript: newest(n => /^nodejs-/.test(n)),
-        java: newest(n => /^openjdk-/.test(n)),
-        cpp: newest(n => /^gcc-\d/.test(n)),
-    };
+    const resolved = {};
+    for (const [key, cfg] of Object.entries(OA_LANGS)) {
+        const options = list.filter(c => c.language === cfg.wbLanguage && !/head|trunk|master/i.test(c.name));
+        const preferred = options.filter(c => cfg.wbName.test(c.name));
+        const pool = (preferred.length ? preferred : options).map(c => c.name);
+        pool.sort((a, b) => b.localeCompare(a, undefined, { numeric: true }));
+        if (pool[0]) resolved[key] = pool[0];
+    }
+    wandboxCompilers = resolved;
+    syncLanguageDropdown();
     return wandboxCompilers;
+}
+
+function syncLanguageDropdown() {
+    const select = document.getElementById('languageSelect');
+    if (!select || !wandboxCompilers) return;
+    const have = new Set([...select.options].map(o => o.value));
+    for (const key of Object.keys(OA_LANGS)) {
+        if (have.has(key) || !wandboxCompilers[key]) continue;
+        const opt = document.createElement('option');
+        opt.value = key;
+        opt.textContent = OA_LANGS[key].label;
+        select.appendChild(opt);
+    }
+}
+
+let jsWorkerUrl = null;
+
+function runJavaScriptInBrowser(code, stdin) {
+    return new Promise((resolve, reject) => {
+        if (!jsWorkerUrl) {
+            const src = `
+self.onmessage = (e) => {
+  const out = [];
+  const err = [];
+  const stdin = e.data.stdin;
+  const fmt = (a) => a.map(x => typeof x === 'string' ? x : JSON.stringify(x)).join(' ');
+  const console = { log: (...a) => out.push(fmt(a)), error: (...a) => err.push(fmt(a)), warn: (...a) => err.push(fmt(a)), info: (...a) => out.push(fmt(a)) };
+  const fs = { readFileSync: () => stdin };
+  const readline = { createInterface: () => {
+    const handlers = {};
+    const rl = { on: (ev, fn) => { handlers[ev] = fn; return rl; }, close: () => {} };
+    setTimeout(() => { stdin.split('\\n').forEach(l => handlers.line && handlers.line(l)); handlers.close && handlers.close(); }, 0);
+    return rl;
+  } };
+  const require = (m) => { if (m === 'fs') return fs; if (m === 'readline') return readline; throw new Error('Module not available: ' + m); };
+  const process = { stdin: { on: () => {} }, argv: [], exit: () => {}, stdout: { write: (s) => out.push(String(s).replace(/\\n$/, '')) } };
+  try {
+    new Function('require', 'console', 'process', e.data.code)(require, console, process);
+  } catch (ex) {
+    err.push(String(ex && ex.stack ? ex.stack : ex));
+  }
+  setTimeout(() => self.postMessage({ stdout: out.join('\\n') + (out.length ? '\\n' : ''), stderr: err.join('\\n') }), 50);
+};`;
+            jsWorkerUrl = URL.createObjectURL(new Blob([src], { type: 'text/javascript' }));
+        }
+        const worker = new Worker(jsWorkerUrl);
+        const timer = setTimeout(() => { worker.terminate(); reject(new Error("Time limit exceeded")); }, 8000);
+        worker.onmessage = (e) => {
+            clearTimeout(timer);
+            worker.terminate();
+            resolve({ stdout: e.data.stdout || "", stderr: e.data.stderr || "", compile_error: "", status: e.data.stderr ? "1" : "0" });
+        };
+        worker.onerror = (ev) => { clearTimeout(timer); worker.terminate(); reject(new Error(ev.message || "JavaScript runtime failed")); };
+        worker.postMessage({ code, stdin: stdin || "" });
+    });
 }
 
 let pyWorker = null;
@@ -989,7 +1049,8 @@ function runPythonInBrowser(code, stdin) {
 async function executeViaWandbox(sourceCode, stdin, languageKey) {
     try {
         const compilers = await resolveWandboxCompilers();
-        const compiler = compilers[languageKey] || compilers.python;
+        const compiler = compilers[languageKey];
+        if (!compiler) throw new Error(`${OA_LANGS[languageKey]?.label || languageKey} is not available right now.`);
         const res = await fetch("https://wandbox.org/api/compile.json", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
@@ -1004,9 +1065,15 @@ async function executeViaWandbox(sourceCode, stdin, languageKey) {
             status: result.status,
         };
     } catch (err) {
-        if (languageKey !== "python") throw err;
-        console.warn("Online runner failed, running Python in the browser instead:", err.message);
-        return runPythonInBrowser(sourceCode, stdin);
+        if (languageKey === "python") {
+            console.warn("Online runner failed, running Python in the browser instead:", err.message);
+            return runPythonInBrowser(sourceCode, stdin);
+        }
+        if (languageKey === "javascript") {
+            console.warn("Online runner failed, running JavaScript in the browser instead:", err.message);
+            return runJavaScriptInBrowser(sourceCode, stdin);
+        }
+        throw err;
     }
 }
 
@@ -1040,80 +1107,57 @@ window.runTestCompilation = async function() {
     }
 };
 
+let gradingInFlight = false;
+
 window.finishOA = async function() {
+    if (gradingInFlight) return;
     const terminal = document.getElementById('terminalLog');
     const userCode = window.cmEditor ? window.cmEditor.getValue() : document.getElementById('editorInput').value;
+    const line = (color, text) => { terminal.innerHTML += `<br><span style="color: ${color};">${text}</span>`; terminal.scrollTop = terminal.scrollHeight; };
 
-    terminal.innerHTML += `<br><span style="color: var(--primary);">[System] Evaluating submission...</span>`;
-
-    // Real grading path — only available when a verified seeded question
-    // was loaded (see launchOA). Runs the submission against its actual
-    // stored test cases via Piston.
-    if (window.currentOAQuestionData) {
-        try {
-            const q = window.currentOAQuestionData;
-            let testsPassed = 0;
-            const testsTotal = q.test_cases.length;
-
-            for (const tc of q.test_cases) {
-                try {
-                    const result = await executeViaWandbox(userCode, tc.input, currentOALanguage);
-                    const actual = (result.stdout ?? '').trim();
-                    const expected = String(tc.expected_output).trim();
-                    if (actual === expected) testsPassed++;
-                } catch {
-                    // counts as a fail for this test case
-                }
-            }
-
-            const overallScore = Math.round((testsPassed / testsTotal) * 100);
-
-            await saveSessionToSupabase({
-                overall: overallScore,
-                composites: null,
-                topicScores: { [q.topic]: overallScore }
-            }, 'oa');
-
-            terminal.innerHTML += `<br><span style="color: var(--success);">[System] OA Submitted. Score: ${testsPassed}/${testsTotal} test cases passed (${overallScore}/100).</span>`;
-            setTimeout(async () => {
-                await refreshDashboardProfile();
-                navigateTo('view-dashboard');
-            }, 6000);
-        } catch (err) {
-            terminal.innerHTML += `<br><span style="color: var(--danger);">[System Error] Grading failed: ${err.message}. Is your local Piston container running? (Real grading only works when testing via http://localhost, not the live https site — see code comments.)</span>`;
-        }
+    if (!window.currentOAQuestionData) {
+        line('var(--warning)', "[System] This is a practice problem without stored tests, so no score was recorded. Use Run to check your output.");
         return;
     }
 
-    // Fallback path — no verified question was available for this topic,
-    // so there are no real test cases to grade against. This score is NOT
-    // real correctness verification; it's a rough heuristic for practice
-    // problems only. Flagged clearly so this distinction isn't lost.
-    console.warn("Using heuristic (non-verified) scoring — no stored test cases for this question.");
-
-    const titleText = document.querySelector('#oaProblemText h3')?.textContent || "";
-    if (titleText.includes("Array") || titleText.includes("Window")) currentOATopic = "Arrays";
-    else if (titleText.includes("Hash") || titleText.includes("Sum")) currentOATopic = "Hashing";
-    else if (titleText.includes("Graph") || titleText.includes("Hops")) currentOATopic = "Graphs";
-
+    gradingInFlight = true;
+    line('var(--primary)', "[System] Grading your submission against hidden test cases. This can take up to 30 seconds...");
     try {
-        const hasLogic = userCode.length > 20 && !userCode.includes("Write your optimal logic here");
-        const isOptimal = /\b(for|while)\b/.test(userCode);
-        const overallScore = hasLogic ? (isOptimal ? 92 : 65) : 0;
+        const { data: { session } } = await supabase.auth.getSession();
+        if (!session?.access_token) throw new Error("Please sign in again.");
+        const response = await fetch(PROXY_URL, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${supabaseKey}`, 'apikey': supabaseKey },
+            body: JSON.stringify({
+                action: 'grade_oa',
+                userToken: session.access_token,
+                payload: { questionId: String(window.currentOAQuestionData.id), language: currentOALanguage, code: userCode }
+            })
+        });
+        const result = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(result.error || `HTTP ${response.status}`);
 
-        await saveSessionToSupabase({
-            overall: overallScore,
-            composites: null,
-            topicScores: { [currentOATopic]: overallScore }
-        }, 'oa');
+        if (result.compileError) {
+            line('var(--danger)', "[Compilation Error] Nothing was scored.");
+            terminal.innerHTML += `<pre style="margin:0; white-space: pre-wrap; font-family:'Fira Code';">${escapeHtml(result.compileError)}</pre>`;
+            return;
+        }
 
-        terminal.innerHTML += `<br><span style="color: var(--warning);">[System] OA Submitted (practice mode, unscored problem). Estimated: ${overallScore}/100</span>`;
+        const marks = result.results.map(r => `Test ${r.n}: ${r.verdict === 'pass' ? 'passed' : r.verdict}`).join('<br>');
+        line(result.score === 100 ? 'var(--success)' : 'var(--warning)', `[Result] ${result.passed}/${result.total} test cases passed (${result.score}/100).`);
+        terminal.innerHTML += `<br><span style="color: var(--muted, #888);">${marks}</span>`;
+        const firstRuntime = result.results.find(r => r.detail);
+        if (firstRuntime) terminal.innerHTML += `<pre style="margin:0; white-space: pre-wrap; font-family:'Fira Code';">${escapeHtml(firstRuntime.detail)}</pre>`;
+        if (!result.saved) line('var(--warning)', "[System] The score could not be saved to your profile.");
+
         setTimeout(async () => {
             await refreshDashboardProfile();
             navigateTo('view-dashboard');
-        }, 6000);
+        }, 8000);
     } catch (err) {
-        terminal.innerHTML += `<br><span style="color: var(--danger);">[System Error] Failed to submit OA.</span>`;
+        line('var(--danger)', `[System Error] ${escapeHtml(err.message)}`);
+    } finally {
+        gradingInFlight = false;
     }
 };
 
