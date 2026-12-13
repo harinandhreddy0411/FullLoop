@@ -395,19 +395,82 @@ function setStat(id, value, digits = 0) {
     el.textContent = n == null ? "—" : (digits ? n.toFixed(digits) : String(Math.round(n)));
 }
 
+function setHeroMode(firstRun) {
+    document.getElementById('heroNextTitle').textContent = firstRun ? 'Start here' : 'Your next steps';
+    document.getElementById('heroLede').textContent = firstRun
+        ? 'Welcome to FullLoop. Do these three things and your dashboard fills in with real scores.'
+        : 'Your scores come from your mock interviews and coding tests. Finish one and these fill in.';
+    if (!firstRun) return;
+    const btn = (label, call) => `<button type="button" class="step-btn" data-call="${call}">${label}</button>`;
+    document.getElementById('coachingList').innerHTML = [
+        `<strong>1. Take a coding test.</strong> About 15 minutes, graded against hidden test cases. ${btn('Start a test', 'practice:')}`,
+        `<strong>2. Do a mock interview.</strong> One conversation with follow-up questions, scored on thinking, communication and composure. ${btn('Start an interview', 'interview:')}`,
+        `<strong>3. Read one lesson.</strong> Ask for any topic you want to understand better. ${btn('Open a lesson', 'lesson:Big O notation explained for interviews')}`
+    ].map(x => `<li>${x}</li>`).join('');
+}
+
 function resetDashboardUI() {
     ['dashReadiness', 'dashOA', 'dashTech', 'dashComm', 'dashConf'].forEach(id => setStat(id, null));
     document.getElementById('dashStrongTopics').innerHTML = '<span class="muted-note">Finish a session to see this</span>';
     document.getElementById('dashWeakTopics').innerHTML = '<span class="muted-note">Finish a session to see this</span>';
-    document.getElementById('coachingList').innerHTML = '<li>Complete your first interview or coding test and your coaching tips will show up here.</li>';
+    setHeroMode(true);
     if (growthChartInstance) { growthChartInstance.destroy(); growthChartInstance = null; }
     renderHistoryTable([]);
 }
 
+function localDayKey(d = new Date()) {
+    const m = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${d.getFullYear()}-${m}-${day}`;
+}
+
+function markDailySolved(id) {
+    try { localStorage.setItem('fl-daily-done', `${localDayKey()}:${id}`); } catch {}
+    loadStreakAndDaily().catch(() => {});
+}
+
+function isDailySolved(id) {
+    try { return localStorage.getItem('fl-daily-done') === `${localDayKey()}:${id}`; } catch { return false; }
+}
+
+async function loadStreakAndDaily() {
+    const since = new Date(Date.now() - 120 * 86400000).toISOString();
+    const { data: rows } = await supabase.from('sessions').select('created_at').gte('created_at', since).order('created_at', { ascending: false }).limit(500);
+    const days = new Set((rows || []).map(r => localDayKey(new Date(r.created_at))));
+    const practicedToday = days.has(localDayKey());
+    const cursor = new Date();
+    if (!practicedToday) cursor.setDate(cursor.getDate() - 1);
+    let streak = 0;
+    while (days.has(localDayKey(cursor))) { streak++; cursor.setDate(cursor.getDate() - 1); }
+
+    document.getElementById('streakCount').textContent = String(streak);
+    document.getElementById('streakLabel').textContent = streak === 1 ? 'day streak' : 'day streak';
+    document.getElementById('streakNote').textContent = practicedToday
+        ? 'You practiced today. Come back tomorrow to keep it going.'
+        : (streak > 0 ? `Practice today to keep your ${streak}-day streak.` : 'Do one mock interview or coding test today to start a streak.');
+
+    const { data: qs } = await supabase.from('questions').select('id, topic, difficulty, title').order('id');
+    const card = document.getElementById('dailyCard');
+    if (!qs || qs.length === 0) { card.hidden = true; return; }
+    card.hidden = false;
+    const now = new Date();
+    const dayNumber = Math.floor(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) / 86400000);
+    const q = qs[dayNumber % qs.length];
+    document.getElementById('dailyTitle').textContent = q.title;
+    document.getElementById('dailyMeta').textContent = `${q.topic} · ${String(q.difficulty || '').replace(/^./, c => c.toUpperCase())}`;
+    const btn = document.getElementById('dailyBtn');
+    const solved = isDailySolved(q.id);
+    btn.textContent = solved ? 'Solved today' : 'Solve it';
+    btn.disabled = solved;
+    btn.onclick = () => launchOA('standard', undefined, String(q.id));
+}
+
 async function refreshDashboardProfile() {
+    loadStreakAndDaily().catch(() => {});
     intelligenceProfile = await fetchIntelligenceProfile();
     if (!intelligenceProfile) { resetDashboardUI(); return; }
 
+    setHeroMode(false);
     const p = intelligenceProfile;
     const avgTech = toNum(p.avg_technical);
     const avgComm = toNum(p.avg_communication);
@@ -760,6 +823,16 @@ function rememberQuestion(id) {
     } catch {}
 }
 
+async function fetchSeededQuestionById(id) {
+    const { data, error } = await supabase
+        .from("questions")
+        .select("id, topic, difficulty, title, prompt, test_cases")
+        .eq("id", id)
+        .maybeSingle();
+    if (error || !data) return null;
+    return data;
+}
+
 async function fetchSeededQuestion(topic) {
     const { data, error } = await supabase
         .from("questions")
@@ -775,7 +848,7 @@ async function fetchSeededQuestion(topic) {
     return pick;
 }
 
-window.launchOA = async function(companyKey, forcedTopic) {
+window.launchOA = async function(companyKey, forcedTopic, forcedQuestionId) {
     navigateTo('view-oa');
     resolveWandboxCompilers().catch(() => {});
     document.getElementById('oaTimer').textContent = "--:--"; // Wait for generation to finish
@@ -799,7 +872,10 @@ window.launchOA = async function(companyKey, forcedTopic) {
     // Try a real, verified, gradeable question first (only covers topics
     // that have been seeded — currently just Arrays). If found, this is
     // the ONLY path that produces a real score in finishOA.
-    const seeded = await fetchSeededQuestion(currentOATopic);
+    let seeded = forcedQuestionId ? await fetchSeededQuestionById(forcedQuestionId) : null;
+    if (seeded) currentOATopic = seeded.topic;
+    else seeded = await fetchSeededQuestion(currentOATopic);
+    window.currentDailyId = forcedQuestionId && seeded ? String(seeded.id) : null;
     if (seeded) {
         window.currentOAQuestionData = seeded;
         document.getElementById('oaTitle').textContent = "Coding test";
@@ -1149,6 +1225,7 @@ window.finishOA = async function() {
         const firstRuntime = result.results.find(r => r.detail);
         if (firstRuntime) terminal.innerHTML += `<pre style="margin:0; white-space: pre-wrap; font-family:'Fira Code';">${escapeHtml(firstRuntime.detail)}</pre>`;
         if (!result.saved) line('var(--warning)', "[System] The score could not be saved to your profile.");
+        if (result.score === 100 && window.currentDailyId) markDailySolved(window.currentDailyId);
 
         setTimeout(async () => {
             await refreshDashboardProfile();

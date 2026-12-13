@@ -109,7 +109,7 @@
         <section class="hero">
             <div class="hero-main">
                 <h1 id="workspaceTitle">Hi there</h1>
-                <p class="lede">Your scores come from your mock interviews and coding tests. Finish one and these fill in.</p>
+                <p class="lede" id="heroLede">Your scores come from your mock interviews and coding tests. Finish one and these fill in.</p>
                 <div class="stats-row">
                     <div class="stat-card tone-mint"><span>Overall readiness</span><strong id="dashReadiness">&mdash;</strong></div>
                     <div class="stat-card tone-rose"><span>Coding tests</span><strong id="dashOA">&mdash;</strong></div>
@@ -119,12 +119,25 @@
                 </div>
             </div>
             <aside class="hero-next tone-sun">
-                <h2>Your next steps</h2>
+                <h2 id="heroNextTitle">Your next steps</h2>
                 <ul class="coaching-list" id="coachingList">
                     <li>Complete a coding test or mock interview to get a personal plan.</li>
                 </ul>
                     <p class="steps-note">These tips come from fixed rules in FullLoop, such as a score under 70 counting as weak. They are a guide, not a recruiter study.</p>
             </aside>
+        </section>
+
+        <section class="daily-strip">
+            <div class="daily-card tone-peach" id="streakCard">
+                <div class="streak-number"><strong id="streakCount">0</strong><span id="streakLabel">day streak</span></div>
+                <p id="streakNote">Do one mock interview or coding test today to start a streak.</p>
+            </div>
+            <div class="daily-card tone-sky" id="dailyCard" hidden>
+                <h3>Today's problem</h3>
+                <p class="daily-title" id="dailyTitle"></p>
+                <p class="daily-meta" id="dailyMeta"></p>
+                <button type="button" class="btn-main small" id="dailyBtn">Solve it</button>
+            </div>
         </section>
 
         <section class="analytics">
@@ -459,6 +472,6 @@ print("System Ready")</textarea>
     })();
     </script>
     <script type="module" src="app.js"></script>
-    <p class="build-tag">Build v9</p>
+    <p class="build-tag">Build v10</p>
 </body>
 </html>
