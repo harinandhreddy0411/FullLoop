@@ -1,8 +1,8 @@
-# FullLoop
+﻿# FullLoop
 
 Interview prep that closes the loop: learn a topic, practise it against hidden test cases, then sit a live mock interview that adapts to what you say. Your scores feed a dashboard that tells you what to do next.
 
-Live site: https://harinandhreddy0411.github.io/Novus-AI-Interview-Simulator/
+Live site: https://harinandhreddy0411.github.io/FullLoop/
 
 Screenshots below use sample data from a local test harness, not real users.
 
@@ -82,3 +82,4 @@ supabase/functions/gemini-proxy/index.ts
 .github/workflows/keepalive.yml
 docs/screenshots/
 ```
+
